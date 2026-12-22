@@ -1,5 +1,6 @@
 //! Zero-copy Solana accounts. `walk` is proven in Rattle, and the README lists what is not.
-#![no_std]
+#![dialect(Rust)]
+#![targets("x86_64-linux")]
 
 pub mod cpi;
 pub mod input;

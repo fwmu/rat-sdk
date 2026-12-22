@@ -61,14 +61,9 @@ fn info(a: &Account) -> Info {
     }
 }
 
-#[cfg(target_os = "solana")]
 #[allow(improper_ctypes)] // The runtime reads `&[T]` as a pointer and a length.
 extern "C" {
     fn sol_invoke_signed_c(i: *const Instruction, a: *const Info, n: u64, s: *const &[&[u8]], sn: u64) -> u64;
-}
-#[cfg(not(target_os = "solana"))]
-unsafe fn sol_invoke_signed_c(_: *const Instruction, _: *const Info, _: u64, _: *const &[&[u8]], _: u64) -> u64 {
-    unimplemented!("only runs on Solana")
 }
 
 /// Calls `program`. Each entry of `signers` is the seeds, with the bump, of an

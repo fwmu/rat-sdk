@@ -4,19 +4,12 @@
 //! data: tag, then 0 = open: bump, lamports for rent. 1 = deposit, 2 = withdraw: amount.
 //!
 //! `state` is the address for ["vault", user, vault's tokens, bump], and holds the user, balance and bump.
-#![cfg_attr(target_os = "solana", no_std)]
-#[path = "../../rules.rs"]
+#![dialect(Rust)]
+#![targets("x86_64-linux")]
 #[allow(dead_code)]
 mod rules;
 use rat_sdk::{parse_listed, refuse, pda, same, system, token, Account, Address};
 use rules::*;
-
-#[cfg(target_os = "solana")]
-#[panic_handler]
-fn panic(_: &core::panic::PanicInfo) -> ! {
-    extern "C" { fn abort() -> !; }
-    unsafe { abort() }
-}
 
 const SPACE: usize = STATE + 1;
 

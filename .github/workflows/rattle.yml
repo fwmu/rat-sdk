@@ -1,0 +1,34 @@
+name: rattle
+on: [push]
+permissions:
+  contents: read
+jobs:
+  compile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      URL: https://github.com/Decryptu/rattle-prebuilt/releases/download/build-3237c1496/rattle-bootstrapped.tar.zst
+      SHA: 90d6f508b55c08c34d7ed2f948891975eb593b5cfc6d047a7a9200d4191fb03c
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/cache@v4
+        with:
+          path: ~/bazel-disk
+          key: trial-3237c1496-${{ github.sha }}
+          restore-keys: trial-3237c1496-
+      - run: |
+          curl -sSfL "$URL" -o /tmp/rattle.tar.zst
+          echo "$SHA  /tmp/rattle.tar.zst" | sha256sum -c
+          mkdir .rattle && tar --zstd -xf /tmp/rattle.tar.zst -C .rattle
+          cp -rL sdk/src proofs/trial/rat_sdk/src
+          cp -rL vault-rat/src proofs/trial/vault_rat/src
+          cp -rL vault-token/src proofs/trial/vault_token/src
+          cp -rL launchpad/rat/src proofs/trial/launchpad/src
+          cd proofs
+          for c in rat_sdk vault_rat vault_token launchpad; do
+            echo "=== $c"
+            bazel build --disk_cache ~/bazel-disk --color=no --curses=no --show_progress_rate_limit=60 //trial/$c > /tmp/$c.log 2>&1 && echo "OK $c" || { bad=1; tail -60 /tmp/$c.log; }
+          done
+          [ -z "$bad" ]
