@@ -15,14 +15,14 @@ jobs:
             ~/.cache/solana
             ~/.local/share/solana
             bench/target
-          key: vaults-3.0.13-${{ hashFiles('**/Cargo.lock') }}
+          key: vaults-3.0.13-1.59-${{ hashFiles('**/Cargo.lock') }}
       - run: |
           [ -x ~/.local/share/solana/install/active_release/bin/cargo-build-sbf ] ||
             sh -c "$(curl -sSfL https://release.anza.xyz/v3.0.13/install)"
           echo "$HOME/.local/share/solana/install/active_release/bin" >> "$GITHUB_PATH"
-      - run: cd vault-rat && cargo build-sbf
-      - run: cd vault-pinocchio && cargo build-sbf
-      - run: cd vault-token && cargo build-sbf
+      - run: cd vault-rat && cargo build-sbf --tools-version v1.59
+      - run: cd vault-pinocchio && cargo build-sbf --tools-version v1.59
+      - run: cd vault-token && cargo build-sbf --tools-version v1.59
       - run: cd bench && cargo run --locked
   parser:
     runs-on: ubuntu-24.04

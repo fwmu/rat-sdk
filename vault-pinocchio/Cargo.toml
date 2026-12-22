@@ -14,5 +14,5 @@ overflow-checks = false
 panic = "abort"
 [workspace]
 [dependencies]
-pinocchio = { version = "0.9", default-features = false }
-pinocchio-system = "0.3"
+pinocchio = { version = "0.12", default-features = false }
+pinocchio-system = "0.7"
