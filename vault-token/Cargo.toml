@@ -3,7 +3,7 @@ name = "vault-token"
 version = "0.0.1"
 edition = "2021"
 [lib]
-path = "target/rattle/lib.rs"
+path = "solana.rs"
 crate-type = ["cdylib"]
 [lints.rust]
 unexpected_cfgs = "allow"

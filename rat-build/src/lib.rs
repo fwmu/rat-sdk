@@ -1,5 +1,5 @@
-//! Builds a Rattle crate for Solana. Call `solana()` from `build.rs`, and set
-//! `[lib] path = "target/rattle/lib.rs"`.
+//! Builds a Rattle crate for Solana. Call `solana()` from `build.rs`, and copy
+//! `vault-rat/solana.rs`, which includes what this makes.
 //!
 //! Rattle's compiler only makes programs for x86-64 Linux. But code in its Rust dialect means
 //! the same as in Rust, so this takes out what only Rattle reads, such as contracts, and
@@ -12,9 +12,8 @@ const MARKS: [&str; 4] = ["#[total]", "#![dialect(", "#![targets(", "#![confined
 const CLAUSES: [&str; 4] = ["requires", "ensures", "invariant", "decreases"];
 
 pub fn solana() {
-    let out = Path::new("target/rattle");
+    let out = env::var("OUT_DIR").unwrap();
     println!("cargo:rerun-if-changed=src");
-    fs::create_dir_all(out).unwrap();
     let program = fs::read_to_string("Cargo.toml").unwrap().contains("cdylib");
     let on_solana = env::var("CARGO_CFG_TARGET_OS").is_ok_and(|os| os == "solana");
     for entry in fs::read_dir("src").unwrap() {
@@ -26,18 +25,13 @@ pub fn solana() {
         let mut code = to_rust(&fs::read_to_string(&path).unwrap()).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
         let name = path.file_stem().unwrap().to_str().unwrap();
         if name == "lib" {
-            if on_solana || !program {
-                code = format!("#![no_std] {code}");
-            }
+            // A file that `include!` reads can't have these.
+            code = code.replace("//!", "//");
             if on_solana && program {
                 code += PANIC;
             }
         }
-        let to = out.join(name).with_extension("rs");
-        // Cargo builds again whenever this changes.
-        if fs::read_to_string(&to).ok().as_ref() != Some(&code) {
-            fs::write(to, code).unwrap();
-        }
+        fs::write(Path::new(&out).join(name).with_extension("rs"), code).unwrap();
     }
 }
 
