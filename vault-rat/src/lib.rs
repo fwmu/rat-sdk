@@ -3,7 +3,7 @@
 #![cfg_attr(target_os = "solana", no_std)]
 #[path = "../../rules.rs"]
 mod rules;
-use rat_sdk::{parse, same, system, Account, Address};
+use rat_sdk::{parse_listed, same, system, Account, Address};
 use rules::*;
 
 #[cfg(target_os = "solana")]
@@ -15,7 +15,7 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
 
 #[no_mangle]
 pub unsafe extern "C" fn entrypoint(input: *mut u8, data: *const u8) -> u64 {
-    match parse::<3>(input, data) {
+    match parse_listed::<3>(input, data) {
         Ok(i) => {
             let [user, vault, _system] = i.accounts;
             match run(user, vault, i.data, i.program) { Ok(()) => 0, Err(e) => e }

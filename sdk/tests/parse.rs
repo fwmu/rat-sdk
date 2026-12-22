@@ -1,5 +1,5 @@
 //! Builds the runtime's input by hand and checks that `parse` reads back what went in.
-use rat_sdk::{parse, ERR_ACCOUNTS, ERR_DUPLICATE};
+use rat_sdk::{parse, parse_listed, Input, ERR_ACCOUNTS, ERR_DUPLICATE};
 
 struct Rng(u64);
 impl Rng {
@@ -46,6 +46,21 @@ fn data_start(accounts: &[Acc]) -> usize {
     8 + accounts.iter().map(|a| 88 + (a.data.len() + 10240).next_multiple_of(8) + 8).sum::<usize>() + 8
 }
 
+/// Appends the list of addresses, as the runtime does. `from[i]` is the first copy of account `i`.
+fn list(buffer: &mut Vec<u64>, end: usize, from: &[usize]) {
+    buffer.truncate(end.div_ceil(8));
+    let at = buffer.len();
+    buffer.resize(at + from.len(), 0);
+    let base = buffer.as_mut_ptr() as usize;
+    for (i, f) in from.iter().enumerate() {
+        buffer[at + i] = (base + f) as u64;
+    }
+}
+
+fn starts(accounts: &[Acc]) -> Vec<usize> {
+    (0..accounts.len()).map(|i| data_start(&accounts[..i]) - 8).collect()
+}
+
 fn round<const N: usize>(r: &mut Rng) {
     let accounts: [Acc; N] = core::array::from_fn(|_| Acc {
         flags: core::array::from_fn(|_| r.next() & 1 == 1),
@@ -53,22 +68,30 @@ fn round<const N: usize>(r: &mut Rng) {
     });
     let (ix, program) = (r.some(40), r.bytes());
     let mut buffer = serialize(&accounts, &ix, &program);
-    let input = buffer.as_mut_ptr() as *mut u8;
     let start = data_start(&accounts);
-    let mut got = unsafe { parse::<N>(input, input.add(start)) }.ok().unwrap();
-    assert_eq!((got.data, got.program), (&ix[..], &program));
+    list(&mut buffer, start + ix.len() + 32, &starts(&accounts));
+    let before = buffer.clone();
+    let input = buffer.as_mut_ptr() as *mut u8;
+    check(unsafe { parse::<N>(input, input.add(start)) }.ok().unwrap(), &accounts, &ix, &program);
+    buffer.copy_from_slice(&before);
+    let input = buffer.as_mut_ptr() as *mut u8;
+    check(unsafe { parse_listed::<N>(input, input.add(start)) }.ok().unwrap(), &accounts, &ix, &program);
+}
+
+fn check<const N: usize>(mut got: Input<N>, accounts: &[Acc; N], ix: &[u8], program: &[u8; 32]) {
+    assert_eq!((got.data, got.program), (ix, program));
     // Write to every account first, so that any overlap shows up below.
-    for (a, w) in got.accounts.iter_mut().zip(&accounts) {
+    for (a, w) in got.accounts.iter_mut().zip(accounts) {
         assert_eq!([a.is_signer(), a.is_writable(), a.is_executable()], w.flags);
         assert_eq!((a.key(), a.owner(), a.lamports(), a.data()), (&w.key, &w.owner, w.lamports, &w.data[..]));
         a.set_lamports(!w.lamports);
         a.data_mut().iter_mut().for_each(|b| *b = !*b);
     }
-    for (a, w) in got.accounts.iter().zip(&accounts) {
+    for (a, w) in got.accounts.iter().zip(accounts) {
         assert_eq!((a.key(), a.owner(), a.lamports()), (&w.key, &w.owner, !w.lamports));
         assert!(a.data().iter().zip(&w.data).all(|(x, y)| *x == !*y));
     }
-    assert_eq!((got.data, got.program), (&ix[..], &program));
+    assert_eq!((got.data, got.program), (ix, program));
 }
 
 #[test]
@@ -97,4 +120,24 @@ fn refuses_other_counts_and_repeats() {
     let second = 1 + (88 + 10240 + 8 + 8) / 8;
     b[second] = 0;
     assert_eq!(unsafe { parse::<2>(b.as_mut_ptr() as *mut u8, core::ptr::null()) }.err(), Some(ERR_DUPLICATE));
+}
+
+#[test]
+fn listed_refuses_other_counts_and_repeats() {
+    let mut r = Rng(9);
+    let three: Vec<Acc> = (0..3)
+        .map(|_| Acc { flags: [true; 3], key: r.bytes(), owner: r.bytes(), lamports: 1, data: vec![1, 2, 3] })
+        .collect();
+    let (at, s) = (data_start(&three), starts(&three));
+    let mut b = serialize(&three, &[], &[0; 32]);
+    // Which earlier account each of the three repeats, if any.
+    for (from, ok) in [([0, 1, 2], true), ([0, 0, 2], false), ([0, 1, 0], false), ([0, 1, 1], false), ([0, 0, 0], false)] {
+        list(&mut b, at + 32, &from.map(|i| s[i]));
+        let p = b.as_mut_ptr() as *mut u8;
+        unsafe {
+            assert_eq!(parse_listed::<3>(p, p.add(at)).err(), if ok { None } else { Some(ERR_DUPLICATE) });
+            assert_eq!(parse_listed::<2>(p, p.add(at)).err(), Some(ERR_ACCOUNTS));
+            assert_eq!(parse_listed::<4>(p, p.add(at)).err(), Some(ERR_ACCOUNTS));
+        }
+    }
 }

@@ -1,5 +1,5 @@
 //! Turns the runtime's input into accounts, at the places that `walk` finds.
-use crate::{walk::walk, Address, ERR_ACCOUNTS, ERR_DUPLICATE};
+use crate::{walk::{listed, walk}, Address, ERR_ACCOUNTS, ERR_DUPLICATE};
 
 /// The runtime's fixed header, which each account's data follows.
 #[repr(C)]
@@ -99,4 +99,26 @@ pub unsafe fn parse<'a, const N: usize>(input: *mut u8, data: *const u8) -> Resu
     let program = &*(data.add(len) as *const Address);
     let data = core::slice::from_raw_parts(data, len);
     Ok(Input { accounts, data, program })
+}
+
+/// `parse` in fewer instructions. It takes the accounts' addresses from the list that the
+/// runtime puts after the program ID, so it only works where SIMD-0449 is active.
+///
+/// # Safety
+/// As for `parse`, and the runtime has written that list.
+#[inline(always)]
+pub unsafe fn parse_listed<'a, const N: usize>(input: *mut u8, data: *const u8) -> Result<Input<'a, N>, u64> {
+    if *(input as *const u64) != N as u64 {
+        return Err(ERR_ACCOUNTS);
+    }
+    let len = *(data.sub(8) as *const u64) as usize;
+    let program = data.add(len) as *const Address;
+    // The list is aligned to eight bytes.
+    let end = program.add(1) as *const u8;
+    let list = end.add(end.align_offset(8));
+    let Some(found) = listed::<N>(list, 0) else {
+        return Err(ERR_DUPLICATE);
+    };
+    let accounts = found.map(|at| Account(at as *mut Header));
+    Ok(Input { accounts, data: core::slice::from_raw_parts(data, len), program: &*program })
 }

@@ -8,7 +8,7 @@
 #[path = "../../rules.rs"]
 #[allow(dead_code)]
 mod rules;
-use rat_sdk::{parse, pda, same, system, token, Account, Address};
+use rat_sdk::{parse_listed, pda, same, system, token, Account, Address};
 use rules::*;
 
 #[cfg(target_os = "solana")]
@@ -22,7 +22,7 @@ const SPACE: usize = STATE + 1;
 
 #[no_mangle]
 pub unsafe extern "C" fn entrypoint(input: *mut u8, data: *const u8) -> u64 {
-    match parse::<6>(input, data).and_then(|i| run(i.accounts, i.data, i.program)) {
+    match parse_listed::<6>(input, data).and_then(|i| run(i.accounts, i.data, i.program)) {
         Ok(()) => 0,
         Err(e) => e,
     }

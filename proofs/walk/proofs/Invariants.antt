@@ -1,8 +1,8 @@
 from RattleGenerated.Prelude use ThisTarget
 mod invariants ⦃this_target : ThisTarget⦄ where
 
-from Rattle.walk.crate.given use walk-given
-from Rattle.walk.specs use start, Clean, Starts
+from Rattle.walk.crate.given use walk-given, listed-given
+from Rattle.walk.specs use start, Clean, Starts, Listed, Rising, Below
 from Prim.Native.Nat use ◌-◌, ◌≤◌
 from native.List use length
 from std.Path use ◌≡◌
@@ -12,5 +12,14 @@ walk generics = record {
   loop-i = λ now. (now.i ≤ generics.N) × (now.at ≡ start now.input.now now.i) × (length now.found ≡ generics.N)
     × Clean now.input.now now.i
     × Starts now.found now.input.now now.i;
+  loop-i-measure = λ now. generics.N - now.i;
+}
+
+abbrev pub listed {𝓁} : (generics : _) → listed-given {𝓁, _} generics
+listed generics = record {
+  loop-i = λ now. (now.i ≤ generics.N) × (length now.found ≡ generics.N)
+    × Below now.found now.i now.last
+    × Listed now.found now.input.now now.list now.i
+    × Rising now.found now.i;
   loop-i-measure = λ now. generics.N - now.i;
 }

@@ -34,3 +34,14 @@ Valid input n = (i : ℕ) → i < n → Clean input i →
 -- `found` holds the start of each of the first `n` accounts.
 abbrev pub Starts : List ℕ → List ℕ → ℕ → Type 0
 Starts found input n = (i : ℕ) → i < n → get_or found i 0 ≡ start input i
+
+-- `found` holds the first `n` addresses in the runtime's list.
+abbrev pub Listed : List ℕ → List ℕ → ℕ → ℕ → Type 0
+Listed found input list n = (i : ℕ) → i < n → get_or found i 0 ≡ word input (list + 8 * i)
+
+-- Each of the first `n` is above all those before it, so no two are the same.
+abbrev pub Rising : List ℕ → ℕ → Type 0
+Rising found n = (k : ℕ) → k < n → (j : ℕ) → j < k → get_or found j 0 < get_or found k 0
+
+abbrev pub Below : List ℕ → ℕ → ℕ → Type 0
+Below found n most = (j : ℕ) → j < n → get_or found j 0 ≤ most

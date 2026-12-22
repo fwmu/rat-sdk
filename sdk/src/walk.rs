@@ -41,3 +41,23 @@ pub fn walk<const N: usize>(input: Raw) -> Option<([usize; N], usize)> {
     }
     Some((found, at))
 }
+
+/// The addresses that the runtime lists for `N` accounts, read from `list`. A repeated
+/// account is listed at the address of its first copy, so `None` unless each address is
+/// higher than the one before it.
+#[inline(always)]
+pub fn listed<const N: usize>(input: Raw, list: usize) -> Option<[usize; N]> {
+    let mut found = [0; N];
+    let mut last = 0;
+    let mut i = 0;
+    while i < N {
+        let at = word(input, list + 8 * i);
+        if at <= last {
+            return None;
+        }
+        found[i] = at;
+        last = at;
+        i += 1;
+    }
+    Some(found)
+}
