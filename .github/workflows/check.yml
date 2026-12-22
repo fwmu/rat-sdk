@@ -45,8 +45,6 @@ jobs:
         run: |
           starter/copy.sh
           node starter/npm/new.js hello-rat
-          PYTHONPATH=starter/pip python3 -c 'import sys, rat_sdk; sys.argv = ["", "hello-pip"]; rat_sdk.main()'
-          diff <(cat hello-rat/src/* hello-rat/*.*) <(cat hello-pip/src/* hello-pip/*.* | sed 's/hello-pip/hello-rat/; s/hello_pip/hello_rat/')
           printf '[patch.crates-io]\nrat-sdk = { path = "../sdk" }\nrat-build = { path = "../rat-build" }\n' >> hello-rat/Cargo.toml
           (cd hello-rat && cargo build-sbf --tools-version v1.59)
           cd bench && cargo +1.99.1 run --locked --example starter ../hello-rat/target/deploy/hello_rat.so

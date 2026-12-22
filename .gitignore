@@ -7,7 +7,3 @@ site/out/
 frameworks/rootbit/*.so
 bench/launchpad.json
 starter/npm/template/
-starter/pip/rat_sdk/template/
-starter/pip/build/
-starter/pip/dist/
-*.egg-info/

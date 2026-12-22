@@ -1,6 +1,5 @@
 #!/bin/sh
-# Copies the template into both packages. Run it before you publish them.
+# Copies the template into the npm package. Run it before you publish that.
 cd "$(dirname "$0")"
-rm -rf npm/template pip/rat_sdk/template
+rm -rf npm/template
 cp -R template npm/template
-cp -R template pip/rat_sdk/template
