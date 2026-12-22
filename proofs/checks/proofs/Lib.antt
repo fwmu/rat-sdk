@@ -9,14 +9,14 @@ from Rattle.checks.specs use Same, Zero
 from native.List use get_elem?, get_elem?-eq-get_or, get_or, length
 from std.List use List
 from std.Logic use inl, inr, ◌⊎◌
-from std.Option use Some
+from std.Option use some
 from std.Path use ap, subst, sym, ◌∙◌, ◌≡◌
 
 before_or_last : (j i : ℕ) → j < suc i → (j < i) ⊎ (j ≡ i)
 before_or_last j i less = omega
 
 -- What `a[i]` reads, as the specs write it.
-read : (a : List ℕ) (i value : ℕ) → i < length a → get_elem? a i ≡ Some value → get_or a i 0 ≡ value
+read : (a : List ℕ) (i value : ℕ) → i < length a → get_elem? a i ≡ some value → get_or a i 0 ≡ value
 read a i value inside is = let law = get_elem?-eq-get_or a 0 inside in grind_qf
 
 still_same : (a b : List ℕ) (i : ℕ) → Same a b i → get_or a i 0 ≡ get_or b i 0 → Same a b (suc i)
