@@ -31,6 +31,6 @@ def same(proof, code, reads, also=()):
             sys.exit(f"{name} differs:\n  proven: {a}\n  used:   {b}")
     print("same code:", ", ".join(n for n in proven if n not in reads), "| trusted reads:", ", ".join(reads) or "none", "| not proven:", ", ".join(set(used) - set(proven)) or "none")
 
-same("proofs/rules/src/lib.rt", "rules.rs", [])
-same("proofs/walk/src/lib.rt", "sdk/src/walk.rs", ["byte", "word"])
-same("proofs/checks/src/lib.rt", "vault-rat/src/checks.rs", ["refuse", "equal", "zero"], ["rules.rs", "sdk/src/lib.rs"])
+same("proofs/rules/src/lib.rt", "rules.rt", [])
+same("proofs/walk/src/lib.rt", "sdk/src/walk.rt", ["byte", "word"])
+same("proofs/checks/src/lib.rt", "vault-rat/src/checks.rt", ["refuse", "equal", "zero"], ["rules.rt", "sdk/src/lib.rt"])

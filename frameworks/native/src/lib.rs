@@ -1,5 +1,5 @@
 //! The same vault on plain `solana-program`.
-#[path = "../../../rules.rs"]
+#[path = "../../../rules.rt"]
 #[allow(dead_code)]
 mod rules;
 use rules::*;

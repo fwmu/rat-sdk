@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>rat-sdk</title>
-<meta name="description" content="A small library for Solana programs, with the code that finds your accounts proven. Measured against Pinocchio, Quasar, Steel, solana-program and Anchor.">
+<meta name="description" content="A small library for writing Solana programs in Rattle. Measured against Pinocchio, Quasar, Steel, solana-program and Anchor.">
 <meta property="og:title" content="rat-sdk">
-<meta property="og:description" content="A small library for Solana programs, with the code that finds your accounts proven.">
+<meta property="og:description" content="A small library for writing Solana programs in Rattle.">
 <meta property="og:image" content="https://fwmu.github.io/rat-sdk/logo.png">
 <meta property="og:url" content="https://fwmu.github.io/rat-sdk/">
 <meta name="twitter:card" content="summary">
@@ -59,7 +59,7 @@ pre { margin: 0; padding: 18px 20px; overflow-x: auto; border: 1px solid var(--l
 <a href="https://x.com/ratsdk">x</a>
 </nav></header>
 <main>
-<p class="intro">rat-sdk is a small library for writing Solana programs in Rust. The code that finds your accounts is <strong>proven</strong> in <a href="https://github.com/anthropics/rattle">Rattle</a>, not just tested.</p>
+<p class="intro">rat-sdk is a small library for writing Solana programs in <a href="https://github.com/anthropics/rattle">Rattle</a>.</p>
 <p class="intro">It is experimental and unaudited. Don’t use it with real funds yet.</p>
 
 <h2 id="results">Results</h2>
@@ -88,7 +88,7 @@ pre { margin: 0; padding: 18px 20px; overflow-x: auto; border: 1px solid var(--l
 <ul>
 <li>Reading an account’s fields, and calls into other programs.</li>
 <li>That the vault runs its proven checks in the right order.</li>
-<li>The compiler that turns Rust into Solana bytecode, and the runtime itself.</li>
+<li>The step that turns Rattle into Solana bytecode, and the runtime itself. Rattle’s compiler checks the source, then <a href="https://github.com/fwmu/rat-sdk#how-its-built">Solana’s compiler builds it</a>.</li>
 </ul>
 <p>The proofs cover the source code. <a href="https://github.com/fwmu/rat-sdk#what-is-proven">The full list</a> has links to each one.</p>
 
@@ -98,9 +98,11 @@ pre { margin: 0; padding: 18px 20px; overflow-x: auto; border: 1px solid var(--l
 <p>The SOL to deploy is worked out from the program’s size. You get most of it back if you close the program.</p>
 
 <h2>Try it</h2>
-<pre><code>use rat_sdk::{parse_listed, refuse, system};
+<pre><code>#![dialect(Rust)]
+#![targets("x86_64-linux")]
+use rat_sdk::{parse_listed, refuse, system};
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn entrypoint(input: *mut u8, data: *const u8) -&gt; u64 {
     // Exactly three accounts, none of them repeated.
     match parse_listed::&lt;3&gt;(input, data) {

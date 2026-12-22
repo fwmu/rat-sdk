@@ -1,4 +1,4 @@
-//! `sdk/src/walk.rs` with contracts. Only the bodies of `byte` and `word` differ.
+//! `sdk/src/walk.rt` with contracts. Only the bodies of `byte` and `word` differ.
 
 #![targets("x86_64-linux")]
 

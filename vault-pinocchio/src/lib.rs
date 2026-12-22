@@ -1,6 +1,6 @@
 //! The same vault on Pinocchio, for comparison.
 #![cfg_attr(target_os = "solana", no_std)]
-#[path = "../../rules.rs"]
+#[path = "../../rules.rt"]
 mod rules;
 use pinocchio::{address::address_eq, error::ProgramError, no_allocator, AccountView, Address, ProgramResult};
 use rules::*;

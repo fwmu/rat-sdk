@@ -2,18 +2,21 @@
 
 # rat-sdk
 
-Write Solana programs in Rust, as fast as [Pinocchio](https://github.com/anza-xyz/pinocchio), with the code that finds your accounts proven in [Rattle](https://github.com/anthropics/rattle).
+rat-sdk is a small library for writing Solana programs in [Rattle](https://github.com/anthropics/rattle).
 
-- **Proven.** A machine checks that finding the accounts never reads outside what the runtime provides, and that the example vault only lets the right person in and gets its balances exactly right.
+- **Written in Rattle.** The library and the example programs are `.rt` files that Rattle's own compiler accepts. [How they are built](#how-its-built) is below.
+- **Proven where it matters most.** A machine checks that finding the accounts never reads outside what the runtime provides, and that the example vault only lets the right person in and gets its balances exactly right.
 - **Strict by default.** An extra, missing or repeated account is refused before your code runs.
 - **Fast.** It uses [slightly less compute than Pinocchio 0.12](#compute-units) on the same small vault.
 
 > **Experimental and unaudited. Don't use it with real funds.** Some of it is proven and some is only tested. [The list is below](#what-is-proven).
 
 ```rust
+#![dialect(Rust)]
+#![targets("x86_64-linux")]
 use rat_sdk::{parse_listed, refuse, system};
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn entrypoint(input: *mut u8, data: *const u8) -> u64 {
     // Exactly three accounts, none of them repeated.
     match parse_listed::<3>(input, data) {
@@ -37,7 +40,16 @@ pub unsafe extern "C" fn entrypoint(input: *mut u8, data: *const u8) -> u64 {
 | `pda` | Derives program addresses |
 | `cpi` | Calls any program, with signer seeds |
 
-It isn't on crates.io. To try it, copy [`vault-rat`](vault-rat) or [`vault-token`](vault-token) and change its path to `sdk`.
+It isn't on crates.io. To try it, copy [`vault-rat`](vault-rat) or [`vault-token`](vault-token) and change its paths to `sdk` and `rat-build`.
+
+## How it's built
+
+Rattle's compiler can only make programs for x86-64 Linux so far, so building for Solana takes two steps:
+
+1. **Rattle checks the source.** On each push, its compiler has to accept the library and every example program. They use [its Rust dialect](https://github.com/anthropics/rattle/tree/main/rattle/tests/dialect), where ordinary Rust means the same as in Rust.
+2. **Solana's compiler builds it.** [`rat-build`](rat-build/src/lib.rs) takes out what only Rattle reads, such as contracts, and gives the rest to `cargo build-sbf`.
+
+Being accepted by the compiler isn't a proof. Only [what is listed here](#what-is-proven) is proven, from copies with contracts that CI checks are the same code.
 
 ## Compute units
 
@@ -81,10 +93,10 @@ CI also breaks this code on purpose in seven ways and checks that Rattle refuses
 
 ## What is trusted or only tested
 
-- **A few tiny functions**: `byte` and `word` in [`walk.rs`](sdk/src/walk.rs), and `equal`, `zero` and `refuse` in [`checks.rs`](vault-rat/src/checks.rs). The proofs use simple versions of them. [`same.py`](proofs/same.py) checks that everything else in the proven functions is the same code that ships.
+- **A few tiny functions**: `byte` and `word` in [`walk.rt`](sdk/src/walk.rt), and `equal`, `zero` and `refuse` in [`checks.rt`](vault-rat/src/checks.rt). The proofs use simple versions of them. [`same.py`](proofs/same.py) checks that everything else in the proven functions is the same code that ships.
 - **The rest of the unsafe code**: turning those places into accounts, reading the instruction data and program ID after them, account fields, and calls into other programs. The reader is tested with random inputs and under Miri. The calls are tested in LiteSVM.
 - **How the vaults use their checks**, such as running them in the right order, and all of the token vault's and the launchpad's own checks. These are tested against attacks in [`bench`](bench/src).
-- **The Solana bytecode.** Solana's Rust compiler builds the programs, and no proof here covers it.
+- **The Solana bytecode.** `rat-build` and Solana's Rust compiler make the programs, and no proof here covers them.
 - **The Rattle compiler in CI** is an unofficial prebuilt one, pinned by its hash.
 
 ## Run it
@@ -99,6 +111,7 @@ for f in rat pinocchio anchor; do (cd launchpad/$f && cargo build-sbf --tools-ve
 (cd launchpad/pinocchio && cargo build-sbf --tools-version v1.59 --features r2 --sbf-out-dir target/r2)
 (cd bench && cargo run)
 (cd sdk && cargo test)
+(cd rat-build && cargo test)
 ```
 
 The proofs need x86-64 Linux with 16 GB of memory. [The workflow](.github/workflows/check.yml) has the steps.

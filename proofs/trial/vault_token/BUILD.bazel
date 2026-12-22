@@ -1,3 +1,0 @@
-load("@rattle//bazel:rules.bzl", "rattle_library")
-
-rattle_library(name = "vault_token", proved = False, deps = ["//trial/rat_sdk"])

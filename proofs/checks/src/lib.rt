@@ -1,4 +1,4 @@
-//! `vault-rat/src/checks.rs` with contracts. The bodies of `refuse`, `equal` and `zero` differ.
+//! `vault-rat/src/checks.rt` with contracts. The bodies of `refuse`, `equal` and `zero` differ.
 
 pub const BAD_DATA: u64 = 10;
 pub const NOT_SIGNED: u64 = 11;

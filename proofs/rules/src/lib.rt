@@ -1,4 +1,4 @@
-//! The vault's money rules from `rules.rs`, with contracts that Rattle proves.
+//! The vault's money rules from `rules.rt`, with contracts that Rattle proves.
 //! `proofs/same.py` checks that both files have the same code.
 
 #[inline(always)]
