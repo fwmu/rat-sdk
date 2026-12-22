@@ -9,9 +9,9 @@ pub struct Header {
     writable: u8,
     executable: u8,
     _padding: [u8; 4],
-    key: Address,
-    owner: Address,
-    lamports: u64,
+    pub(crate) key: Address,
+    pub(crate) owner: Address,
+    pub(crate) lamports: u64,
     data_len: u64,
 }
 const _: () = assert!(core::mem::size_of::<Header>() == 88);
@@ -67,13 +67,6 @@ impl Account {
     #[inline(always)]
     pub(crate) fn header(&self) -> *mut Header {
         self.0
-    }
-}
-
-impl Header {
-    #[inline(always)]
-    pub(crate) unsafe fn lamports_ptr(this: *mut Header) -> *mut u64 {
-        core::ptr::addr_of_mut!((*this).lamports)
     }
 }
 

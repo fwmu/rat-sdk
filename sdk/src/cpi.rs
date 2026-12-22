@@ -1,12 +1,19 @@
 //! Calls into other programs.
-use core::mem::MaybeUninit;
+use core::{marker::PhantomData, mem::{offset_of, size_of, MaybeUninit}};
 
 use crate::{input::Header, Account, Address};
+
+// These are added to an account's address as plain numbers. Given pointers, the compiler
+// works them out before it knows if there will be a call, which costs the paths without one.
+const KEY: usize = offset_of!(Header, key);
+const OWNER: usize = offset_of!(Header, owner);
+const LAMPORTS: usize = offset_of!(Header, lamports);
 
 /// How a call sees one account: its key, and what the callee may do with it.
 #[repr(C)]
 pub struct Meta<'a> {
-    key: &'a Address,
+    key: usize,
+    _account: PhantomData<&'a Account>,
     /// Two flags, each one byte: writable, then signer.
     flags: u16,
 }
@@ -14,7 +21,7 @@ pub struct Meta<'a> {
 impl<'a> Meta<'a> {
     #[inline(always)]
     pub fn new(account: &'a Account, writable: bool, signer: bool) -> Self {
-        Meta { key: account.key(), flags: u16::from_le_bytes([writable as u8, signer as u8]) }
+        Meta { key: account.header() as usize + KEY, _account: PhantomData, flags: u16::from_le_bytes([writable as u8, signer as u8]) }
     }
 }
 
@@ -29,11 +36,11 @@ struct Instruction<'a> {
 
 #[repr(C)]
 struct Info {
-    key: *const Address,
-    lamports: *mut u64,
+    key: usize,
+    lamports: usize,
     data_len: u64,
-    data: *const u8,
-    owner: *const Address,
+    data: usize,
+    owner: usize,
     /// The runtime ignores it.
     rent_epoch: MaybeUninit<u64>,
     /// Signer, writable and executable. The runtime ignores these too, and takes what the callee may do from `Meta`.
@@ -42,12 +49,13 @@ struct Info {
 
 #[inline(always)]
 fn info(a: &Account) -> Info {
+    let at = a.header() as usize;
     Info {
-        key: a.key(),
-        lamports: unsafe { Header::lamports_ptr(a.header()) },
+        key: at + KEY,
+        lamports: at + LAMPORTS,
         data_len: a.data().len() as u64,
-        data: a.data().as_ptr(),
-        owner: a.owner(),
+        data: at + size_of::<Header>(),
+        owner: at + OWNER,
         rent_epoch: MaybeUninit::uninit(),
         flags: 0,
     }
