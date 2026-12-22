@@ -18,35 +18,21 @@ fn zero(a: &[u8]) -> bool {
     a.first_chunk().is_some_and(is_empty)
 }
 
-/// Deposit or withdraw: the user signed, `program` holds the vault, its data is the right
-/// size, and it starts with the user's key.
+/// To do anything: the user signed, and `program` holds the vault.
 #[inline(always)]
-pub fn may_use(signed: bool, held_by: &[u8], program: &[u8], data: &[u8], user: &[u8]) -> u64 {
+pub fn may_ask(signed: bool, held_by: &[u8], program: &[u8]) -> u64 {
     if !signed {
         return refuse(NOT_SIGNED);
     }
     if !equal(held_by, program) {
         return refuse(NOT_OURS);
-    }
-    if data.len() != 40 {
-        return refuse(BAD_DATA);
-    }
-    if !equal(data, user) {
-        return refuse(WRONG_OWNER);
     }
     0
 }
 
-/// Open: the user and the vault both signed, `program` holds the vault, and its data is
-/// the right size and all zero.
+/// To open it, also: the vault signed, and its data is the right size and all zero.
 #[inline(always)]
-pub fn may_open(signed: bool, held_by: &[u8], program: &[u8], vault_signed: bool, data: &[u8]) -> u64 {
-    if !signed {
-        return refuse(NOT_SIGNED);
-    }
-    if !equal(held_by, program) {
-        return refuse(NOT_OURS);
-    }
+pub fn may_open(vault_signed: bool, data: &[u8]) -> u64 {
     if !vault_signed {
         return refuse(NOT_SIGNED);
     }
@@ -55,6 +41,18 @@ pub fn may_open(signed: bool, held_by: &[u8], program: &[u8], vault_signed: bool
     }
     if !zero(data) {
         return refuse(ALREADY_SET);
+    }
+    0
+}
+
+/// To deposit or withdraw, also: its data is the right size and starts with the user's key.
+#[inline(always)]
+pub fn may_use(data: &[u8], user: &[u8]) -> u64 {
+    if data.len() != 40 {
+        return refuse(BAD_DATA);
+    }
+    if !equal(data, user) {
+        return refuse(WRONG_OWNER);
     }
     0
 }

@@ -80,8 +80,9 @@ jobs:
             grep -q "^error: ${4:-.$2. has goals}" /tmp/broken.log
           }
           broken rules after_withdraw 's/Some(balance - amount)/Some(balance)/'
-          broken checks may_use '0,/if !equal(data, user)/s//if false/'
+          broken checks may_ask '0,/if !signed/s//if false/'
           broken checks may_open '0,/if !vault_signed/s//if false/'
+          broken checks may_use '0,/if !equal(data, user)/s//if false/'
           broken walk next 's/at + 10336/at + 10328/'
           broken walk walk '0,/return None;/s///'
           # The counterexample is an address equal to the one before it.

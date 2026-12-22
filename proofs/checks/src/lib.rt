@@ -48,43 +48,27 @@ fn zero(a: &[u8]) -> bool
 
 #[inline(always)]
 #[total]
-pub fn may_use(signed: bool, held_by: &[u8], program: &[u8], data: &[u8], user: &[u8]) -> u64
-    requires { (32 ≤ length held_by.now) × (32 ≤ length program.now) × (32 ≤ length user.now) }
+pub fn may_ask(signed: bool, held_by: &[u8], program: &[u8]) -> u64
+    requires { (32 ≤ length held_by.now) × (32 ≤ length program.now) }
     ensures signed { result ≡ 0 → signed ≡ true }
     ensures ours { result ≡ 0 → specs.Same held_by.now program.now 32 }
-    ensures sized { result ≡ 0 → length data.now ≡ 40 }
-    ensures owner { result ≡ 0 → specs.Same data.now user.now 32 }
 {
     if !signed {
         return refuse(NOT_SIGNED);
     }
     if !equal(held_by, program) {
         return refuse(NOT_OURS);
-    }
-    if data.len() != 40 {
-        return refuse(BAD_DATA);
-    }
-    if !equal(data, user) {
-        return refuse(WRONG_OWNER);
     }
     0
 }
 
 #[inline(always)]
 #[total]
-pub fn may_open(signed: bool, held_by: &[u8], program: &[u8], vault_signed: bool, data: &[u8]) -> u64
-    requires { (32 ≤ length held_by.now) × (32 ≤ length program.now) }
-    ensures signed { result ≡ 0 → (signed ≡ true) × (vault_signed ≡ true) }
-    ensures ours { result ≡ 0 → specs.Same held_by.now program.now 32 }
+pub fn may_open(vault_signed: bool, data: &[u8]) -> u64
+    ensures signed { result ≡ 0 → vault_signed ≡ true }
     ensures sized { result ≡ 0 → length data.now ≡ 40 }
     ensures empty { result ≡ 0 → specs.Zero data.now 40 }
 {
-    if !signed {
-        return refuse(NOT_SIGNED);
-    }
-    if !equal(held_by, program) {
-        return refuse(NOT_OURS);
-    }
     if !vault_signed {
         return refuse(NOT_SIGNED);
     }
@@ -93,6 +77,22 @@ pub fn may_open(signed: bool, held_by: &[u8], program: &[u8], vault_signed: bool
     }
     if !zero(data) {
         return refuse(ALREADY_SET);
+    }
+    0
+}
+
+#[inline(always)]
+#[total]
+pub fn may_use(data: &[u8], user: &[u8]) -> u64
+    requires { 32 ≤ length user.now }
+    ensures sized { result ≡ 0 → length data.now ≡ 40 }
+    ensures owner { result ≡ 0 → specs.Same data.now user.now 32 }
+{
+    if data.len() != 40 {
+        return refuse(BAD_DATA);
+    }
+    if !equal(data, user) {
+        return refuse(WRONG_OWNER);
     }
     0
 }

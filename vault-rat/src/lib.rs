@@ -5,7 +5,7 @@
 mod rules;
 mod checks;
 use rat_sdk::{parse_listed, refuse, system, Account, Address};
-use checks::{may_open, may_use};
+use checks::{may_ask, may_open, may_use};
 use rules::*;
 
 #[cfg(target_os = "solana")]
@@ -38,15 +38,16 @@ fn allow(code: u64) -> Result<(), u64> {
 
 #[inline(always)]
 fn run(mut user: Account, mut vault: Account, data: &[u8], program: &Address) -> Result<(), u64> {
+    allow(may_ask(user.is_signer(), vault.owner(), program))?;
     if data.len() == 1 && data[0] == 0 {
-        allow(may_open(user.is_signer(), vault.owner(), program, vault.is_signer(), vault.data()))?;
+        allow(may_open(vault.is_signer(), vault.data()))?;
         let s = state(&mut vault)?;
         s[..32].copy_from_slice(user.key());
         return Ok(());
     }
     if data.len() != 9 { return Err(refuse(BAD_DATA)); }
     let amount = u64::from_le_bytes([data[1], data[2], data[3], data[4], data[5], data[6], data[7], data[8]]);
-    allow(may_use(user.is_signer(), vault.owner(), program, vault.data(), user.key()))?;
+    allow(may_use(vault.data(), user.key()))?;
     let s = state(&mut vault)?;
     match data[0] {
         1 => {
