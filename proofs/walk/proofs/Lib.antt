@@ -78,12 +78,12 @@ listed-loop-i-preserved generics known =
     let (_, size, below, before, rising) = now.invariant in
     let more : known.i.result ≡ suc now.i = omega only known.i.is in
     let inside : now.i < length now.found = omega only (size, known.loop-i-test.is) in
-    let at = known.at.result in
-    let above : now.last < at = omega only known.if-at-le-last.is in
+    let at = known.word-at.result in
+    let above : now.last < at = omega only known.if-at-last.is in
     (omega only (more, known.loop-i-test.is),
       length-set now.found now.i at ∙ size,
       subst (λ n. Below (set now.found now.i at) n at) (sym more) (still_below now.found now.i at now.last inside above below),
       subst (Listed (set now.found now.i at) input list) (sym more)
-        (still_listed input now.found list now.i at inside known.at.ensures.value before),
+        (still_listed input now.found list now.i at inside known.word-at.ensures.value before),
       subst (Rising (set now.found now.i at)) (sym more)
         (still_rising now.found now.i at now.last inside above below rising))
