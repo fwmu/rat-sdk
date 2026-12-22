@@ -2,7 +2,7 @@
 #![cfg_attr(target_os = "solana", no_std)]
 #[path = "../../rules.rs"]
 mod rules;
-use pinocchio::{error::ProgramError, no_allocator, AccountView, Address, ProgramResult};
+use pinocchio::{address::address_eq, error::ProgramError, no_allocator, AccountView, Address, ProgramResult};
 use rules::*;
 
 #[cfg(not(feature = "r2"))]
@@ -24,14 +24,14 @@ fn run(program: &Address, accounts: &mut [AccountView], data: &[u8]) -> ProgramR
     if data.len() == 1 && data[0] == 0 {
         if !vault.is_signer() { return Err(e(NOT_SIGNED)); }
         let s: &mut [u8; STATE] = unsafe { vault.borrow_unchecked_mut() }.try_into().map_err(|_| e(BAD_DATA))?;
-        if *s != [0; STATE] { return Err(e(ALREADY_SET)); }
+        if !is_empty(s) { return Err(e(ALREADY_SET)); }
         s[..32].copy_from_slice(user.address().as_ref());
         return Ok(());
     }
     if data.len() != 9 { return Err(e(BAD_DATA)); }
     let amount = u64::from_le_bytes([data[1], data[2], data[3], data[4], data[5], data[6], data[7], data[8]]);
     let s: &mut [u8; STATE] = unsafe { vault.borrow_unchecked_mut() }.try_into().map_err(|_| e(BAD_DATA))?;
-    if s[..32] != *user.address().as_ref() { return Err(e(WRONG_OWNER)); }
+    if !address_eq(unsafe { &*(s.as_ptr() as *const Address) }, user.address()) { return Err(e(WRONG_OWNER)); }
     match data[0] {
         1 => {
             let b = after_deposit(balance(s), amount).ok_or(e(TOO_MUCH))?;

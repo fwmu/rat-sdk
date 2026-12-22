@@ -1,5 +1,5 @@
 //! Turns the runtime's input into accounts, at the places that `walk` finds.
-use crate::{walk::{listed, walk}, Address, ERR_ACCOUNTS, ERR_DUPLICATE};
+use crate::{refuse, walk::{listed, walk}, Address, ERR_ACCOUNTS, ERR_DUPLICATE};
 
 /// The runtime's fixed header, which each account's data follows.
 #[repr(C)]
@@ -88,10 +88,10 @@ impl Header {
 #[inline(always)]
 pub unsafe fn parse<'a, const N: usize>(input: *mut u8, data: *const u8) -> Result<Input<'a, N>, u64> {
     if *(input as *const u64) != N as u64 {
-        return Err(ERR_ACCOUNTS);
+        return Err(refuse(ERR_ACCOUNTS));
     }
     let Some((starts, _)) = walk::<N>(input) else {
-        return Err(ERR_DUPLICATE);
+        return Err(refuse(ERR_DUPLICATE));
     };
     let accounts = starts.map(|at| Account(input.add(at) as *mut Header));
     // The runtime puts the data's length just before it, and the program ID just after.
@@ -109,7 +109,7 @@ pub unsafe fn parse<'a, const N: usize>(input: *mut u8, data: *const u8) -> Resu
 #[inline(always)]
 pub unsafe fn parse_listed<'a, const N: usize>(input: *mut u8, data: *const u8) -> Result<Input<'a, N>, u64> {
     if *(input as *const u64) != N as u64 {
-        return Err(ERR_ACCOUNTS);
+        return Err(refuse(ERR_ACCOUNTS));
     }
     let len = *(data.sub(8) as *const u64) as usize;
     let program = data.add(len) as *const Address;
@@ -117,7 +117,7 @@ pub unsafe fn parse_listed<'a, const N: usize>(input: *mut u8, data: *const u8) 
     let end = program.add(1) as *const u8;
     let list = end.add(end.align_offset(8));
     let Some(found) = listed::<N>(list, 0) else {
-        return Err(ERR_DUPLICATE);
+        return Err(refuse(ERR_DUPLICATE));
     };
     let accounts = found.map(|at| Account(at as *mut Header));
     Ok(Input { accounts, data: core::slice::from_raw_parts(data, len), program: &*program })

@@ -12,6 +12,13 @@ pub use input::{parse, parse_listed, Account, Input};
 
 pub type Address = [u8; 32];
 
+/// `code`, for returning as an error. The compiler otherwise loads each error code before
+/// its check, which costs an instruction even when nothing is wrong.
+#[inline(always)]
+pub fn refuse(code: u64) -> u64 {
+    core::hint::black_box(code)
+}
+
 /// `a == b`, eight bytes at a time. It takes fewer instructions than `==`.
 #[inline(always)]
 pub fn same(a: &Address, b: &Address) -> bool {

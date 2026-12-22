@@ -18,6 +18,13 @@ pub fn balance(state: &[u8; STATE]) -> u64 {
     u64::from_le_bytes([state[32], state[33], state[34], state[35], state[36], state[37], state[38], state[39]])
 }
 
+/// Whether nobody has opened this vault yet.
+#[inline(always)]
+pub fn is_empty(state: &[u8; STATE]) -> bool {
+    let word = |i: usize| unsafe { (state.as_ptr() as *const u64).add(i).read_unaligned() };
+    word(0) | word(1) | word(2) | word(3) | word(4) == 0
+}
+
 pub const BAD_DATA: u64 = 10;
 pub const NOT_SIGNED: u64 = 11;
 pub const NOT_OURS: u64 = 12;

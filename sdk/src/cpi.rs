@@ -1,4 +1,6 @@
 //! Calls into other programs.
+use core::mem::MaybeUninit;
+
 use crate::{input::Header, Account, Address};
 
 /// How a call sees one account: its key, and what the callee may do with it.
@@ -32,9 +34,9 @@ struct Info {
     data_len: u64,
     data: *const u8,
     owner: *const Address,
-    rent_epoch: u64,
-    /// Signer, writable and executable. The runtime ignores these three and the rent
-    /// epoch, and takes what the callee may do from `Meta`.
+    /// The runtime ignores it.
+    rent_epoch: MaybeUninit<u64>,
+    /// Signer, writable and executable. The runtime ignores these too, and takes what the callee may do from `Meta`.
     flags: u64,
 }
 
@@ -46,7 +48,7 @@ fn info(a: &Account) -> Info {
         data_len: a.data().len() as u64,
         data: a.data().as_ptr(),
         owner: a.owner(),
-        rent_epoch: 0,
+        rent_epoch: MaybeUninit::uninit(),
         flags: 0,
     }
 }
@@ -102,8 +104,7 @@ fn call(program: &Address, metas: &[Meta], infos: &[Info], data: &[u8], signers:
         data: data.as_ptr(),
         data_len: data.len() as u64,
     };
-    match unsafe { sol_invoke_signed_c(&call, infos.as_ptr(), infos.len() as u64, signers.as_ptr(), signers.len() as u64) } {
-        0 => Ok(()),
-        e => Err(e),
-    }
+    // It returns only if the callee succeeded, so there is no error to check.
+    unsafe { sol_invoke_signed_c(&call, infos.as_ptr(), infos.len() as u64, signers.as_ptr(), signers.len() as u64) };
+    Ok(())
 }
