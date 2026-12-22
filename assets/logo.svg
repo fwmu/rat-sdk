@@ -1,10 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 336" role="img" aria-label="rat-sdk">
-  <style>.line{fill:none;stroke:#111;stroke-width:24;stroke-linecap:round;stroke-linejoin:round}.eye{fill:#111}@media (prefers-color-scheme:dark){.line{stroke:#f4f4f4}.eye{fill:#f4f4f4}}</style>
-  <mask id="ear"><rect width="512" height="336" fill="#fff"/><circle cx="192" cy="104" r="44" fill="#000"/></mask>
-  <g class="line">
-    <path mask="url(#ear)" d="M400 280 H72 C50 280 40 262 50 244 C88 164 166 112 258 112 C342 112 400 180 400 280 C458 280 474 230 456 194"/>
-    <circle cx="192" cy="104" r="44"/>
-    <path d="M443 160 L436 143 M423 112 L417 98"/>
-  </g>
-  <circle class="eye" cx="138" cy="212" r="13"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 90 512 290" role="img" aria-label="rat-sdk">
+<style>.line{stroke:#111}.eye{fill:#111}@media (prefers-color-scheme:dark){.line{stroke:#f4f4f4}.eye{fill:#f4f4f4}}</style>
+<defs><mask id="e" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512"><rect width="512" height="512" fill="#fff"/><path d="M360 198 C330 188 314 154 330 124 C368 124 400 156 400 196 C390 212 372 210 360 198Z" fill="#000"/></mask>
+<mask id="b" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512"><rect width="512" height="512" fill="#fff"/><path d="M492 236 C470 212 442 202 412 203 C376 204 346 194 312 182 C260 164 204 176 178 220 C130 230 92 214 62 188 C48 176 32 170 14 172 C36 178 46 194 62 210 C92 238 134 252 172 248 C172 266 164 280 146 292 L104 316 L118 334 L172 316 C200 306 222 296 240 278 C274 288 312 288 344 274 L352 302 L394 330 L410 314 L384 290 L382 264 C396 260 408 256 418 250 C446 257 474 253 492 236Z" fill="#000"/></mask></defs>
+<g class="line" fill="none" stroke-width="7" stroke-linejoin="round" stroke-linecap="round">
+<path mask="url(#e)" d="M492 236 C470 212 442 202 412 203 C376 204 346 194 312 182 C260 164 204 176 178 220 C130 230 92 214 62 188 C48 176 32 170 14 172 C36 178 46 194 62 210 C92 238 134 252 172 248 C172 266 164 280 146 292 L104 316 L118 334 L172 316 C200 306 222 296 240 278 C274 288 312 288 344 274 L352 302 L394 330 L410 314 L384 290 L382 264 C396 260 408 256 418 250 C446 257 474 253 492 236Z"/><path d="M360 198 C330 188 314 154 330 124 C368 124 400 156 400 196 C390 212 372 210 360 198Z"/>
+<g mask="url(#b)"><path d="M322 270 L316 316 L346 350 L366 336 L346 312 L354 280"/><path d="M226 280 L190 328 L176 360 L198 366 L214 340 L256 280"/></g>
+</g><circle class="eye" cx="438" cy="226" r="5"/></svg>

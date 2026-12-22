@@ -1,4 +1,4 @@
-<p align="center"><img src="assets/logo.svg" width="200" alt="rat-sdk logo: the outline of a rat with a rattle at the end of its tail"></p>
+<p align="center"><img src="assets/logo.svg" width="200" alt="rat-sdk logo: the outline of a running rat"></p>
 
 # rat-sdk
 
@@ -35,13 +35,13 @@ It isn't on crates.io. To try it, copy [`vault-rat`](vault-rat) or [`vault-token
 
 ## Compute units
 
-The same SOL vault, written with rat-sdk and with Pinocchio 0.9.3, run in LiteSVM. Lower is better.
+The same SOL vault, written with rat-sdk and with Pinocchio 0.12, both built with platform-tools v1.59 and run in LiteSVM. Lower is better.
 
 | | rat-sdk | Pinocchio |
 |---|---:|---:|
-| Open | 103 | 103 |
-| Deposit | 1,325 | 1,452 |
-| Withdraw | 101 | 99 |
+| Open | 102 | 100 |
+| Deposit | 1,318 | 1,290 |
+| Withdraw | 94 | 90 |
 
 This is one small program, so expect other programs to differ.
 
@@ -67,7 +67,7 @@ CI also breaks this code on purpose in three ways and checks that Rattle refuses
 You need Rust and the Solana CLI.
 
 ```sh
-for v in vault-rat vault-pinocchio vault-token; do (cd $v && cargo build-sbf); done
+for v in vault-rat vault-pinocchio vault-token; do (cd $v && cargo build-sbf --tools-version v1.59); done
 (cd bench && cargo run)
 (cd sdk && cargo test)
 ```
