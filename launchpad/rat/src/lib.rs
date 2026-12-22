@@ -96,26 +96,29 @@ fn trade(accounts: [Account; 7], data: &[u8], program: &Address) -> Result<(), u
     let s = state(&mut curve)?;
     if !same(&s.vault, vault.key()) || !same(&FEES, fees.key()) { return Err(refuse(WRONG_ACCOUNT)); }
     let (sol, held) = (u64::from_le_bytes(s.sol), u64::from_le_bytes(s.tokens));
-    let t = match data[0] {
-        1 => buy(sol, held, amount, limit)?,
-        2 => sell(sol, held, amount, limit)?,
-        _ => return Err(refuse(BAD_DATA)),
-    };
-    s.sol = t.sol.to_le_bytes();
-    s.tokens = t.tokens.to_le_bytes();
-    let (mint, bump) = (s.mint, s.bump);
-    if data[0] == 1 {
-        system::transfer(&mut user, &mut curve, t.moved)?;
-        system::transfer(&mut user, &mut fees, t.fee)?;
-        token::transfer(&mut vault, &mut tokens, &mut curve, amount, &[&[b"curve", &mint, &bump]])
-    } else {
-        // The token program checks that these tokens are the user's, and of this coin.
-        token::transfer(&mut tokens, &mut vault, &mut user, amount, &[])?;
-        let left = curve.lamports().checked_sub(t.moved).ok_or(TOO_MUCH)?;
-        // All the lamports there are fit in 64 bits, so these can't overflow.
-        curve.set_lamports(left);
-        user.set_lamports(user.lamports() + (t.moved - t.fee));
-        fees.set_lamports(fees.lamports() + t.fee);
-        Ok(())
+    match data[0] {
+        1 => {
+            let t = buy(sol, held, amount, limit)?;
+            s.sol = t.sol.to_le_bytes();
+            s.tokens = t.tokens.to_le_bytes();
+            let (mint, bump) = (s.mint, s.bump);
+            system::transfer(&mut user, &mut curve, t.moved)?;
+            system::transfer(&mut user, &mut fees, t.fee)?;
+            token::transfer(&mut vault, &mut tokens, &mut curve, amount, &[&[b"curve", &mint, &bump]])
+        }
+        2 => {
+            let t = sell(sol, held, amount, limit)?;
+            s.sol = t.sol.to_le_bytes();
+            s.tokens = t.tokens.to_le_bytes();
+            // The token program checks that these tokens are the user's, and of this coin.
+            token::transfer(&mut tokens, &mut vault, &mut user, amount, &[])?;
+            let left = curve.lamports().checked_sub(t.moved).ok_or_else(|| refuse(TOO_MUCH))?;
+            curve.set_lamports(left);
+            // All the lamports there are fit in 64 bits, so these can't overflow.
+            user.set_lamports(user.lamports() + (t.moved - t.fee));
+            fees.set_lamports(fees.lamports() + t.fee);
+            Ok(())
+        }
+        _ => Err(refuse(BAD_DATA)),
     }
 }

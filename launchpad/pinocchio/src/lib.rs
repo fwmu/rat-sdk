@@ -97,24 +97,27 @@ fn trade(program: &Address, accounts: &mut [AccountView], data: &[u8]) -> Progra
         return Err(e(WRONG_ACCOUNT));
     }
     let (sol, held) = (u64::from_le_bytes(s.sol), u64::from_le_bytes(s.tokens));
-    let t = match data[0] {
-        1 => buy(sol, held, amount, limit).map_err(e)?,
-        2 => sell(sol, held, amount, limit).map_err(e)?,
-        _ => return Err(e(BAD_DATA)),
-    };
-    s.sol = t.sol.to_le_bytes();
-    s.tokens = t.tokens.to_le_bytes();
-    let (mint, bump) = (s.mint.clone(), s.bump);
-    if data[0] == 1 {
-        Pay { from: user, to: curve, lamports: t.moved }.invoke()?;
-        Pay { from: user, to: fees, lamports: t.fee }.invoke()?;
-        let seeds = [Seed::from(b"curve"), Seed::from(mint.as_ref()), Seed::from(&bump)];
-        Transfer::new(vault, tokens, curve, amount).invoke_signed(&[Signer::from(&seeds)])
-    } else {
-        Transfer::new(tokens, vault, user, amount).invoke()?;
-        curve.set_lamports(curve.lamports().checked_sub(t.moved).ok_or(e(TOO_MUCH))?);
-        user.set_lamports(user.lamports() + (t.moved - t.fee));
-        fees.set_lamports(fees.lamports() + t.fee);
-        Ok(())
+    match data[0] {
+        1 => {
+            let t = buy(sol, held, amount, limit).map_err(e)?;
+            s.sol = t.sol.to_le_bytes();
+            s.tokens = t.tokens.to_le_bytes();
+            let (mint, bump) = (s.mint.clone(), s.bump);
+            Pay { from: user, to: curve, lamports: t.moved }.invoke()?;
+            Pay { from: user, to: fees, lamports: t.fee }.invoke()?;
+            let seeds = [Seed::from(b"curve"), Seed::from(mint.as_ref()), Seed::from(&bump)];
+            Transfer::new(vault, tokens, curve, amount).invoke_signed(&[Signer::from(&seeds)])
+        }
+        2 => {
+            let t = sell(sol, held, amount, limit).map_err(e)?;
+            s.sol = t.sol.to_le_bytes();
+            s.tokens = t.tokens.to_le_bytes();
+            Transfer::new(tokens, vault, user, amount).invoke()?;
+            curve.set_lamports(curve.lamports().checked_sub(t.moved).ok_or(e(TOO_MUCH))?);
+            user.set_lamports(user.lamports() + (t.moved - t.fee));
+            fees.set_lamports(fees.lamports() + t.fee);
+            Ok(())
+        }
+        _ => Err(e(BAD_DATA)),
     }
 }
