@@ -2,3 +2,54 @@ from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
 
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+from Prim.Native.Nat use ℕ, suc, ◌<◌
+from Rattle.checks.crate.needs use equal-loop-i-preserved-goal, zero-loop-i-preserved-goal
+from Rattle.checks.specs use Same, Zero
+from native.List use get_elem?, get_elem?-eq-get_or, get_or, length
+from std.List use List
+from std.Logic use inl, inr, ◌⊎◌
+from std.Option use Some
+from std.Path use ap, subst, sym, ◌∙◌, ◌≡◌
+
+before_or_last : (j i : ℕ) → j < suc i → (j < i) ⊎ (j ≡ i)
+before_or_last j i less = omega
+
+-- What `a[i]` reads, as the specs write it.
+read : (a : List ℕ) (i value : ℕ) → i < length a → get_elem? a i ≡ Some value → get_or a i 0 ≡ value
+read a i value inside is = let law = get_elem?-eq-get_or a 0 inside in grind_qf
+
+still_same : (a b : List ℕ) (i : ℕ) → Same a b i → get_or a i 0 ≡ get_or b i 0 → Same a b (suc i)
+still_same a b i same last j less = elim (before_or_last j i less) [
+    inl earlier ↦ same j earlier
+  | inr here ↦ ap (λ k. get_or a k 0) here ∙ last ∙ ap (λ k. get_or b k 0) (sym here) ]
+
+still_zero : (a : List ℕ) (i : ℕ) → Zero a i → get_or a i 0 ≡ 0 → Zero a (suc i)
+still_zero a i zero last j less = elim (before_or_last j i less) [
+    inl earlier ↦ zero j earlier
+  | inr here ↦ ap (λ k. get_or a k 0) here ∙ last ]
+
+pub equal-loop-i-preserved {𝓁} : equal-loop-i-preserved-goal {𝓁}
+equal-loop-i-preserved known =
+    let a = known.args.a.now in
+    let b = known.args.b.now in
+    let i = known.loop-i.i in
+    let (_, same) = known.loop-i.invariant in
+    let (a_long, b_long) = known.requires in
+    let more : known.i.result ≡ suc i = omega only known.i.is in
+    let in_a : i < length a = omega only (a_long, known.loop-i-test.is) in
+    let in_b : i < length b = omega only (b_long, known.loop-i-test.is) in
+    (omega only (more, known.loop-i-test.is),
+      subst (Same a b) (sym more) (still_same a b i same
+        (read a i known.element-a.value in_a known.element-a.is ∙ known.if-a-b.is
+          ∙ sym (read b i known.element-b.value in_b known.element-b.is))))
+
+pub zero-loop-i-preserved {𝓁} : zero-loop-i-preserved-goal {𝓁}
+zero-loop-i-preserved known =
+    let a = known.args.a.now in
+    let i = known.loop-i.i in
+    let (_, zero) = known.loop-i.invariant in
+    let more : known.i.result ≡ suc i = omega only known.i.is in
+    let in_a : i < length a = omega only (known.requires, known.loop-i-test.is) in
+    (omega only (more, known.loop-i-test.is),
+      subst (Zero a) (sym more) (still_zero a i zero (read a i known.element-a.value in_a known.element-a.is ∙ known.if-a-ne0.is)))
