@@ -50,10 +50,10 @@ set_here found i at j inside same = ap (λ k. get_or (set found i at) k 0) same 
 set_before : (found : List ℕ) (i at j : ℕ) → j < i → get_or (set found i at) j 0 ≡ get_or found j 0
 set_before found i at j less = get_or-set-ne found i j at 0 (λ same. omega)
 
-still_below : (found : List ℕ) (i at last : ℕ) → i < length found → last < at
+still_below : (found : List ℕ) (i at last : ℕ) → i < length found → ((j : ℕ) → j < i → last < at)
   → Below found i last → Below (set found i at) (suc i) at
 still_below found i at last inside above below j less = elim (before_or_last j i less) [
-    inl earlier ↦ omega only (set_before found i at j earlier, below j earlier, above)
+    inl earlier ↦ omega only (set_before found i at j earlier, below j earlier, above j earlier)
   | inr same ↦ omega only (set_here found i at j inside same) ]
 
 still_listed : (input found : List ℕ) (list i at : ℕ) → i < length found → at ≡ word input (list + 8 * i)
@@ -62,13 +62,13 @@ still_listed input found list i at inside here before j less = elim (before_or_l
     inl earlier ↦ set_before found i at j earlier ∙ before j earlier
   | inr same ↦ set_here found i at j inside same ∙ here ∙ ap (λ k. word input (list + 8 * k)) (sym same) ]
 
-still_rising : (found : List ℕ) (i at last : ℕ) → i < length found → last < at
+still_rising : (found : List ℕ) (i at last : ℕ) → i < length found → ((j : ℕ) → j < i → last < at)
   → Below found i last → Rising found i → Rising (set found i at) (suc i)
 still_rising found i at last inside above below rising k less j under = elim (before_or_last k i less) [
     inl earlier ↦ let j_first : j < i = omega only (under, earlier) in
       omega only (set_before found i at j j_first, set_before found i at k earlier, rising k earlier j under)
   | inr same ↦ let j_first : j < i = omega only (under, same) in
-      omega only (set_before found i at j j_first, set_here found i at k inside same, below j j_first, above) ]
+      omega only (set_before found i at j j_first, set_here found i at k inside same, below j j_first, above j j_first) ]
 
 pub listed-loop-i-preserved {𝓁} : listed-loop-i-preserved-goal {𝓁}
 listed-loop-i-preserved generics known =
@@ -79,7 +79,7 @@ listed-loop-i-preserved generics known =
     let more : known.i.result ≡ suc now.i = omega only known.i.is in
     let inside : now.i < length now.found = omega only (size, known.loop-i-test.is) in
     let at = known.word-at.result in
-    let above : now.last < at = omega only known.if-at-last.is in
+    let above : (j : ℕ) → j < now.i → now.last < at = λ j less. omega only (known.not-then-i-gt0, less) in
     (omega only (more, known.loop-i-test.is),
       length-set now.found now.i at ∙ size,
       subst (λ n. Below (set now.found now.i at) n at) (sym more) (still_below now.found now.i at now.last inside above below),
