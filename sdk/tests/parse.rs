@@ -41,6 +41,11 @@ fn serialize(accounts: &[Acc], ix: &[u8], program: &[u8; 32]) -> Vec<u64> {
     b.chunks(8).map(|c| u64::from_ne_bytes(c.try_into().unwrap())).collect()
 }
 
+/// What the runtime passes as the second argument.
+fn data_start(accounts: &[Acc]) -> usize {
+    8 + accounts.iter().map(|a| 88 + (a.data.len() + 10240).next_multiple_of(8) + 8).sum::<usize>() + 8
+}
+
 fn round<const N: usize>(r: &mut Rng) {
     let accounts: [Acc; N] = core::array::from_fn(|_| Acc {
         flags: core::array::from_fn(|_| r.next() & 1 == 1),
@@ -49,7 +54,8 @@ fn round<const N: usize>(r: &mut Rng) {
     let (ix, program) = (r.some(40), r.bytes());
     let mut buffer = serialize(&accounts, &ix, &program);
     let input = buffer.as_mut_ptr() as *mut u8;
-    let mut got = unsafe { parse::<N>(input) }.ok().unwrap();
+    let start = data_start(&accounts);
+    let mut got = unsafe { parse::<N>(input, input.add(start)) }.ok().unwrap();
     assert_eq!((got.data, got.program), (&ix[..], &program));
     // Write to every account first, so that any overlap shows up below.
     for (a, w) in got.accounts.iter_mut().zip(&accounts) {
@@ -85,10 +91,10 @@ fn refuses_other_counts_and_repeats() {
         .collect();
     let mut b = serialize(&two, &[], &[0; 32]);
     let p = b.as_mut_ptr() as *mut u8;
-    assert_eq!(unsafe { parse::<1>(p) }.err(), Some(ERR_ACCOUNTS));
-    assert_eq!(unsafe { parse::<3>(p) }.err(), Some(ERR_ACCOUNTS));
+    assert_eq!(unsafe { parse::<1>(p, p) }.err(), Some(ERR_ACCOUNTS));
+    assert_eq!(unsafe { parse::<3>(p, p) }.err(), Some(ERR_ACCOUNTS));
     // A repeated account is 8 bytes that start with the first one's index.
     let second = 1 + (88 + 10240 + 8 + 8) / 8;
     b[second] = 0;
-    assert_eq!(unsafe { parse::<2>(b.as_mut_ptr() as *mut u8) }.err(), Some(ERR_DUPLICATE));
+    assert_eq!(unsafe { parse::<2>(b.as_mut_ptr() as *mut u8, core::ptr::null()) }.err(), Some(ERR_DUPLICATE));
 }

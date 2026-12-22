@@ -3,7 +3,7 @@
 #![cfg_attr(target_os = "solana", no_std)]
 #[path = "../../rules.rs"]
 mod rules;
-use rat_sdk::{parse, system, Account, Address};
+use rat_sdk::{parse, same, system, Account, Address};
 use rules::*;
 
 #[cfg(target_os = "solana")]
@@ -14,8 +14,8 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn entrypoint(input: *mut u8) -> u64 {
-    match parse::<3>(input) {
+pub unsafe extern "C" fn entrypoint(input: *mut u8, data: *const u8) -> u64 {
+    match parse::<3>(input, data) {
         Ok(i) => {
             let [user, vault, _system] = i.accounts;
             match run(user, vault, i.data, i.program) { Ok(()) => 0, Err(e) => e }
@@ -32,7 +32,7 @@ fn state(vault: &mut Account) -> Result<&mut [u8; STATE], u64> {
 #[inline(always)]
 fn run(mut user: Account, mut vault: Account, data: &[u8], program: &Address) -> Result<(), u64> {
     if !user.is_signer() { return Err(NOT_SIGNED); }
-    if vault.owner() != program { return Err(NOT_OURS); }
+    if !same(vault.owner(), program) { return Err(NOT_OURS); }
     if data.len() == 1 && data[0] == 0 {
         if !vault.is_signer() { return Err(NOT_SIGNED); }
         let s = state(&mut vault)?;
@@ -43,7 +43,7 @@ fn run(mut user: Account, mut vault: Account, data: &[u8], program: &Address) ->
     if data.len() != 9 { return Err(BAD_DATA); }
     let amount = u64::from_le_bytes([data[1], data[2], data[3], data[4], data[5], data[6], data[7], data[8]]);
     let s = state(&mut vault)?;
-    if s[..32] != user.key()[..] { return Err(WRONG_OWNER); }
+    if !same(s.first_chunk().unwrap(), user.key()) { return Err(WRONG_OWNER); }
     match data[0] {
         1 => {
             let b = after_deposit(balance(s), amount).ok_or(TOO_MUCH)?;

@@ -82,19 +82,21 @@ impl Header {
 /// # Safety
 /// `input` is the pointer that the runtime gave the entrypoint, and this is the
 /// only call on it.
-/// requires: input points to `serialize(accounts, data, program)`
+/// `data` is the entrypoint's second argument.
+/// requires: input points to `serialize(accounts, data, program)`, and `data` to the data in it
 /// ensures:  Ok(r) => r is exactly those accounts, in order and all distinct
 #[inline(always)]
-pub unsafe fn parse<'a, const N: usize>(input: *mut u8) -> Result<Input<'a, N>, u64> {
+pub unsafe fn parse<'a, const N: usize>(input: *mut u8, data: *const u8) -> Result<Input<'a, N>, u64> {
     if *(input as *const u64) != N as u64 {
         return Err(ERR_ACCOUNTS);
     }
-    let Some((starts, end)) = walk::<N>(input) else {
+    let Some((starts, _)) = walk::<N>(input) else {
         return Err(ERR_DUPLICATE);
     };
     let accounts = starts.map(|at| Account(input.add(at) as *mut Header));
-    let len = *(input.add(end) as *const u64) as usize;
-    let data = core::slice::from_raw_parts(input.add(end + 8), len);
-    let program = &*(input.add(end + 8 + len) as *const Address);
+    // The runtime puts the data's length just before it, and the program ID just after.
+    let len = *(data.sub(8) as *const u64) as usize;
+    let program = &*(data.add(len) as *const Address);
+    let data = core::slice::from_raw_parts(data, len);
     Ok(Input { accounts, data, program })
 }

@@ -20,10 +20,15 @@ jobs:
           [ -x ~/.local/share/solana/install/active_release/bin/cargo-build-sbf ] ||
             sh -c "$(curl -sSfL https://release.anza.xyz/v3.0.13/install)"
           echo "$HOME/.local/share/solana/install/active_release/bin" >> "$GITHUB_PATH"
-      - run: cd vault-rat && cargo build-sbf --tools-version v1.59
-      - run: cd vault-pinocchio && cargo build-sbf --tools-version v1.59
-      - run: cd vault-token && cargo build-sbf --tools-version v1.59
-      - run: cd bench && cargo run --locked
+      - run: |
+          rustup toolchain install 1.99.1 --profile minimal
+          (cd bench && cargo +1.99.1 build --locked) & bench=$!
+          (cd vault-rat && cargo build-sbf --tools-version v1.59)
+          (cd vault-token && cargo build-sbf --tools-version v1.59)
+          (cd vault-pinocchio && cargo build-sbf --tools-version v1.59)
+          (cd vault-pinocchio && cargo build-sbf --tools-version v1.59 --features r2 --sbf-out-dir target/r2)
+          wait $bench
+      - run: cd bench && cargo +1.99.1 run --locked
   parser:
     runs-on: ubuntu-24.04
     timeout-minutes: 15

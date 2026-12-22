@@ -8,7 +8,7 @@
 #[path = "../../rules.rs"]
 #[allow(dead_code)]
 mod rules;
-use rat_sdk::{parse, pda, system, token, Account, Address};
+use rat_sdk::{parse, pda, same, system, token, Account, Address};
 use rules::*;
 
 #[cfg(target_os = "solana")]
@@ -21,8 +21,8 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
 const SPACE: usize = STATE + 1;
 
 #[no_mangle]
-pub unsafe extern "C" fn entrypoint(input: *mut u8) -> u64 {
-    match parse::<6>(input).and_then(|i| run(i.accounts, i.data, i.program)) {
+pub unsafe extern "C" fn entrypoint(input: *mut u8, data: *const u8) -> u64 {
+    match parse::<6>(input, data).and_then(|i| run(i.accounts, i.data, i.program)) {
         Ok(()) => 0,
         Err(e) => e,
     }
@@ -54,9 +54,9 @@ fn run(accounts: [Account; 6], data: &[u8], program: &Address) -> Result<(), u64
     }
 
     let amount = amount(rest)?;
-    if state.owner() != program { return Err(NOT_OURS); }
+    if !same(state.owner(), program) { return Err(NOT_OURS); }
     let s: &mut [u8; SPACE] = state.data_mut().try_into().map_err(|_| BAD_DATA)?;
-    if s[..32] != user_key { return Err(WRONG_OWNER); }
+    if !same(s.first_chunk().unwrap(), &user_key) { return Err(WRONG_OWNER); }
     let bump = [s[40]];
     let seeds: [&[u8]; 4] = [b"vault", &user_key, &held_key, &bump];
     // Ties this state to this token account.
@@ -68,7 +68,7 @@ fn run(accounts: [Account; 6], data: &[u8], program: &Address) -> Result<(), u64
         _ => return Err(BAD_DATA),
     };
     s[32..40].copy_from_slice(&new.ok_or(TOO_MUCH)?.to_le_bytes());
-    if &expected != state.key() { return Err(NOT_OURS); }
+    if !same(&expected, state.key()) { return Err(NOT_OURS); }
     if tag == 1 {
         token::transfer(&mut from, &mut held, &mut user, amount, &[])
     } else {

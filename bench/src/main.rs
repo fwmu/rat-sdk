@@ -117,16 +117,17 @@ fn random(so: &str, seed: u64, steps: usize) -> (u64, u64) {
 }
 
 fn main() {
-    let sos = ["../vault-rat/target/deploy/vault_rat.so", "../vault-pinocchio/target/deploy/vault_pinocchio.so"];
-    let [a, b] = sos.map(cases);
-    println!("{:<34} {:>8} {:>10}", "", "rat-sdk", "pinocchio");
+    let sos = ["../vault-rat/target/deploy/vault_rat.so", "../vault-pinocchio/target/deploy/vault_pinocchio.so", "../vault-pinocchio/target/r2/vault_pinocchio.so"];
+    let [a, b, c] = sos.map(cases);
+    for so in sos { println!("{:>6} bytes {so}", std::fs::metadata(so).unwrap().len()); }
+    println!("{:<34} {:>8} {:>10} {:>10}", "", "rat-sdk", "pinocchio", "with r2");
     let mut differ = 0;
-    for ((n, x), (_, y)) in a.iter().zip(&b) {
+    for (((n, x), (_, y)), (_, z)) in a.iter().zip(&b).zip(&c) {
         assert_eq!(x.is_err(), n.starts_with("x "), "rat-sdk: {n}: {x:?}");
-        match (x, y) {
-            (Ok(p), Ok(q)) => println!("{n:<34} {p:>8} {q:>10}"),
-            (Err(p), Err(q)) if p == q => println!("{n:<34} refused by both: {p}"),
-            _ => { differ += 1; println!("{n:<34} DIFFERS {x:?} | {y:?}") }
+        match (x, y, z) {
+            (Ok(p), Ok(q), Ok(r)) => println!("{n:<34} {p:>8} {q:>10} {r:>10}"),
+            (Err(p), Err(q), Err(r)) if p == q && q == r => println!("{n:<34} refused by all: {p}"),
+            _ => { differ += 1; println!("{n:<34} DIFFERS {x:?} | {y:?} | {z:?}") }
         }
     }
     // Same account twice, and one too many: rat-sdk is stricter by design.
@@ -136,13 +137,13 @@ fn main() {
         let (u, v) = (e.user.insecure_clone(), e.vault.insecure_clone());
         let d = [&[1u8][..], &5u64.to_le_bytes()].concat();
         let (mu, mv) = (AccountMeta::new(u.pubkey(), true), AccountMeta::new(v.pubkey(), false));
-        println!("{}: repeated {:?} | extra account {:?}", so.rsplit('/').next().unwrap(),
+        println!("{}: repeated {:?} | extra account {:?}", so.trim_start_matches("../"),
             e.send(vec![mu.clone(), mu.clone(), sys()], d.clone(), &[&u]),
             e.send(vec![mu, mv, sys(), AccountMeta::new_readonly(Pubkey::new_unique(), false)], d, &[&u]));
     }
     std::thread::scope(|s| for so in sos { s.spawn(move || {
         let (ok, no) = random(so, 0x9e3779b97f4a7c15, 1500);
-        println!("{}: 1500 random calls match the model ({ok} accepted, {no} refused)", so.rsplit('/').next().unwrap());
+        println!("{}: 1500 random calls match the model ({ok} accepted, {no} refused)", so.trim_start_matches("../"));
     }); });
     tokens::run("../vault-token/target/deploy/vault_token.so");
     println!("{differ} unexpected differences");

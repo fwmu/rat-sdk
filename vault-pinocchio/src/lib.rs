@@ -2,10 +2,13 @@
 #![cfg_attr(target_os = "solana", no_std)]
 #[path = "../../rules.rs"]
 mod rules;
-use pinocchio::{error::ProgramError, no_allocator, program_entrypoint, AccountView, Address, ProgramResult};
+use pinocchio::{error::ProgramError, no_allocator, AccountView, Address, ProgramResult};
 use rules::*;
 
-program_entrypoint!(run, 3);
+#[cfg(not(feature = "r2"))]
+pinocchio::program_entrypoint!(run, 3);
+#[cfg(feature = "r2")]
+pinocchio::program_entrypoint_with_r2!(run);
 no_allocator!();
 #[cfg(target_os = "solana")]
 pinocchio::nostd_panic_handler!();

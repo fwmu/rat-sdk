@@ -5,14 +5,14 @@ use crate::{input::Header, Account, Address};
 #[repr(C)]
 pub struct Meta<'a> {
     key: &'a Address,
-    writable: bool,
-    signer: bool,
+    /// Two flags, each one byte: writable, then signer.
+    flags: u16,
 }
 
 impl<'a> Meta<'a> {
     #[inline(always)]
     pub fn new(account: &'a Account, writable: bool, signer: bool) -> Self {
-        Meta { key: account.key(), writable, signer }
+        Meta { key: account.key(), flags: u16::from_le_bytes([writable as u8, signer as u8]) }
     }
 }
 
@@ -33,9 +33,9 @@ struct Info {
     data: *const u8,
     owner: *const Address,
     rent_epoch: u64,
-    signer: bool,
-    writable: bool,
-    executable: bool,
+    /// Signer, writable and executable. The runtime ignores these three and the rent
+    /// epoch, and takes what the callee may do from `Meta`.
+    flags: u64,
 }
 
 #[inline(always)]
@@ -47,9 +47,7 @@ fn info(a: &Account) -> Info {
         data: a.data().as_ptr(),
         owner: a.owner(),
         rent_epoch: 0,
-        signer: a.is_signer(),
-        writable: a.is_writable(),
-        executable: a.is_executable(),
+        flags: 0,
     }
 }
 

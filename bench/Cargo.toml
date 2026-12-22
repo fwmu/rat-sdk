@@ -8,11 +8,11 @@ debug = 0
 [profile.dev.package."*"]
 opt-level = 1
 [dependencies]
-litesvm = "0.8"
-solana-account = "3"
+litesvm = "0.18.3"
+solana-account = "4"
 solana-instruction = "3"
 solana-keypair = "3"
-solana-message = "3"
+solana-message = "4"
 solana-pubkey = "3"
 solana-signer = "3"
-solana-transaction = "3"
+solana-transaction = "4"

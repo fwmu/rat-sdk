@@ -12,5 +12,13 @@ pub use input::{parse, Account, Input};
 
 pub type Address = [u8; 32];
 
+/// `a == b`, eight bytes at a time. It takes fewer instructions than `==`.
+#[inline(always)]
+pub fn same(a: &Address, b: &Address) -> bool {
+    let (a, b) = (a.as_ptr() as *const u64, b.as_ptr() as *const u64);
+    let at = |p: *const u64, i| unsafe { p.add(i).read_unaligned() };
+    at(a, 0) == at(b, 0) && at(a, 1) == at(b, 1) && at(a, 2) == at(b, 2) && at(a, 3) == at(b, 3)
+}
+
 pub const ERR_ACCOUNTS: u64 = 1;
 pub const ERR_DUPLICATE: u64 = 2;
