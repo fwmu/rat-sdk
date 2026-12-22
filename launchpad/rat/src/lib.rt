@@ -38,7 +38,7 @@ fn number(data: &[u8], at: usize) -> u64 {
     u64::from_le_bytes(data[at..at + 8].try_into().unwrap())
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn entrypoint(input: *mut u8, data: *const u8) -> u64 {
     // The number of accounts, which `parse_listed` checks again.
     let done = if *(input as *const u64) == 7 {

@@ -8,7 +8,7 @@ use rat_sdk::{parse_listed, refuse, system, Account, Address};
 use checks::{may_ask, may_open, may_use};
 use rules::*;
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn entrypoint(input: *mut u8, data: *const u8) -> u64 {
     match parse_listed::<3>(input, data) {
         Ok(i) => {

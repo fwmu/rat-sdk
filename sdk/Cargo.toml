@@ -2,5 +2,9 @@
 name = "rat-sdk"
 version = "0.0.1"
 edition = "2021"
+[lib]
+path = "target/rattle/lib.rs"
 [lints.rust]
 unexpected_cfgs = "allow"
+[build-dependencies]
+rat-build = { path = "../rat-build" }

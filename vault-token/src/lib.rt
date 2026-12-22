@@ -13,7 +13,7 @@ use rules::*;
 
 const SPACE: usize = STATE + 1;
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn entrypoint(input: *mut u8, data: *const u8) -> u64 {
     match parse_listed::<6>(input, data).and_then(|i| run(i.accounts, i.data, i.program)) {
         Ok(()) => 0,

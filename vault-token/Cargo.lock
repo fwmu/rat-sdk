@@ -3,12 +3,20 @@
 version = 4
 
 [[package]]
+name = "rat-build"
+version = "0.0.1"
+
+[[package]]
 name = "rat-sdk"
 version = "0.0.1"
+dependencies = [
+ "rat-build",
+]
 
 [[package]]
 name = "vault-token"
 version = "0.0.1"
 dependencies = [
+ "rat-build",
  "rat-sdk",
 ]

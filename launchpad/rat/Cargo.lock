@@ -6,9 +6,17 @@ version = 4
 name = "launchpad-rat"
 version = "0.0.1"
 dependencies = [
+ "rat-build",
  "rat-sdk",
 ]
 
 [[package]]
+name = "rat-build"
+version = "0.0.1"
+
+[[package]]
 name = "rat-sdk"
 version = "0.0.1"
+dependencies = [
+ "rat-build",
+]

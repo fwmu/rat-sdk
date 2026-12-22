@@ -1,6 +1,6 @@
 //! The same launchpad on Pinocchio, with the same accounts and data as `../rat`.
 #![cfg_attr(target_os = "solana", no_std)]
-#[path = "../../curve.rs"]
+#[path = "../../curve.rt"]
 mod curve;
 use curve::*;
 use pinocchio::{

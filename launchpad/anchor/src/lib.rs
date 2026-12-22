@@ -1,7 +1,7 @@
 //! The same launchpad on Anchor, written the usual way, but with one-byte discriminators.
 use anchor_lang::{prelude::*, system_program};
 use anchor_spl::token::{self, spl_token::instruction::AuthorityType, Mint, Token, TokenAccount};
-#[path = "../../curve.rs"]
+#[path = "../../curve.rt"]
 mod curve;
 use curve::{DECIMALS, FEES, START_SOL, START_TOKENS, SUPPLY};
 

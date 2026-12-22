@@ -3,6 +3,7 @@ name = "vault-rat"
 version = "0.0.1"
 edition = "2021"
 [lib]
+path = "target/rattle/lib.rs"
 crate-type = ["cdylib"]
 [lints.rust]
 unexpected_cfgs = "allow"
@@ -15,3 +16,5 @@ panic = "abort"
 [workspace]
 [dependencies]
 rat-sdk = { path = "../sdk" }
+[build-dependencies]
+rat-build = { path = "../rat-build" }
