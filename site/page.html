@@ -66,6 +66,11 @@ pre { margin: 0; padding: 18px 20px; overflow-x: auto; border: 1px solid var(--l
 <p>The same small SOL vault in each framework. Open, deposit and withdraw are in compute units. Lower is better, and the lowest is in red. Dollars are at a SOL price of {{PRICE}}.</p>
 <p>Rootbit is a language of its own. We found no way for it to take part of the SOL straight out of its own account, as the other vaults do. A slower design that asks the System program to send it might work, but we haven’t built one. Its open and deposit are two separate programs, of {{ROOTBIT}}, so together they are smaller than ours. It also has <a href="https://github.com/SrMessiSOL/rootbit/tree/main/compare">a benchmark of 14 finance calculations</a>, which we haven’t run rat-sdk on.</p>
 
+<h2 id="launchpad">A bonding curve launchpad</h2>
+{{LAUNCHPAD}}
+<p>A bigger test, like pump.fun: anyone can create a coin, then buy and sell it against a curve. All of them share the same price rules, and each refused the same {{PAD_ATTACKS}} attacks. Creating costs Anchor more partly because it finds the addresses and rent itself, which the others leave to the caller.</p>
+<p>rat-sdk and Pinocchio are close enough here to call it a tie. rat-sdk also refuses repeated accounts, which costs it a few units. None of this launchpad is proven yet.</p>
+
 <h2>Accounts you didn’t ask for</h2>
 {{STRICT}}
 <p>What the vault does when it’s sent one account too many, or the user again where the System program should be. Quasar and Anchor catch the second one by checking which program that account is. rat-sdk and Rootbit refuse any repeat, wherever it is.</p>

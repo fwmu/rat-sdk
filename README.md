@@ -33,7 +33,7 @@ pub unsafe extern "C" fn entrypoint(input: *mut u8, data: *const u8) -> u64 {
 | `parse` | The same without SIMD-0449, for a few more compute units |
 | `refuse` | Returns an error code without slowing down the calls that succeed |
 | `system` | Transfers lamports and creates accounts |
-| `token` | Transfers SPL tokens. Token-2022 isn't supported. |
+| `token` | Creates, mints and transfers SPL tokens. Token-2022 isn't supported. |
 | `pda` | Derives program addresses |
 | `cpi` | Calls any program, with signer seeds |
 
@@ -51,6 +51,19 @@ The same SOL vault, written with rat-sdk and with Pinocchio 0.12, built with pla
 | Program size, bytes | 2,520 | 2,544 | 2,984 |
 
 The r2 entrypoint is Pinocchio's fastest. The same tricks would work in a Pinocchio program, and this is one small program, so expect others to differ. [The website](https://fwmu.github.io/rat-sdk/) also compares Anchor, Steel, Quasar, solana-program and Rootbit. [CI](.github/workflows/check.yml) prints these numbers on each push.
+
+### A bigger program
+
+A [bonding curve launchpad](launchpad), like pump.fun, with the same price rules in each framework:
+
+| | rat-sdk | Pinocchio, r2 entrypoint | Pinocchio, standard entrypoint | Anchor 1.2.2 |
+|---|---:|---:|---:|---:|
+| Create a coin | 8,319 | 8,346 | 8,409 | 21,482 |
+| Buy | 3,568 | 3,567 | 3,637 | 9,576 |
+| Sell | 1,266 | 1,256 | 1,326 | 6,514 |
+| Program size, bytes | 10,872 | 11,024 | 13,560 | 200,416 |
+
+Against Pinocchio's r2 entrypoint this is a tie. Anchor's version finds the addresses and rent itself when it creates a coin, which the others leave to the caller. The launchpad is only an example: it isn't proven or audited, and its fees go to a test address.
 
 ## What is proven
 
@@ -70,7 +83,7 @@ CI also breaks this code on purpose in seven ways and checks that Rattle refuses
 
 - **A few tiny functions**: `byte` and `word` in [`walk.rs`](sdk/src/walk.rs), and `equal`, `zero` and `refuse` in [`checks.rs`](vault-rat/src/checks.rs). The proofs use simple versions of them. [`same.py`](proofs/same.py) checks that everything else in the proven functions is the same code that ships.
 - **The rest of the unsafe code**: turning those places into accounts, reading the instruction data and program ID after them, account fields, and calls into other programs. The reader is tested with random inputs and under Miri. The calls are tested in LiteSVM.
-- **How the vaults use their checks**, such as running them in the right order, and all of the token vault's own checks. These are tested against attacks in [`bench`](bench/src).
+- **How the vaults use their checks**, such as running them in the right order, and all of the token vault's and the launchpad's own checks. These are tested against attacks in [`bench`](bench/src).
 - **The Solana bytecode.** Solana's Rust compiler builds the programs, and no proof here covers it.
 - **The Rattle compiler in CI** is an unofficial prebuilt one, pinned by its hash.
 
@@ -82,6 +95,8 @@ You need Rust 1.97.1 or newer and the Solana CLI.
 for v in vault-rat vault-pinocchio vault-token; do (cd $v && cargo build-sbf --tools-version v1.59); done
 (cd vault-pinocchio && cargo build-sbf --tools-version v1.59 --features r2 --sbf-out-dir target/r2)
 for f in native anchor steel quasar; do (cd frameworks/$f && cargo build-sbf --tools-version v1.59); done
+for f in rat pinocchio anchor; do (cd launchpad/$f && cargo build-sbf --tools-version v1.59); done
+(cd launchpad/pinocchio && cargo build-sbf --tools-version v1.59 --features r2 --sbf-out-dir target/r2)
 (cd bench && cargo run)
 (cd sdk && cargo test)
 ```
