@@ -1,0 +1,20 @@
+//! The vault's money rules from `rules.rs`, with contracts that Rattle proves.
+//! `proofs/same.py` checks that both files have the same code.
+
+#[inline(always)]
+#[total]
+pub fn after_deposit(balance: u64, amount: u64) -> Option<u64>
+    ensures added { (after : ℕ) → result ≡ Some after → after ≡ balance + amount }
+    ensures refused { result ≡ None → 2 ^ 64 ≤ balance + amount }
+{
+    balance.checked_add(amount)
+}
+
+#[inline(always)]
+#[total]
+pub fn after_withdraw(balance: u64, amount: u64) -> Option<u64>
+    ensures paid { (after : ℕ) → result ≡ Some after → (amount ≤ balance) × (after + amount ≡ balance) }
+    ensures refused { result ≡ None → balance < amount }
+{
+    if amount <= balance { Some(balance - amount) } else { None }
+}

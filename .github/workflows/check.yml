@@ -1,0 +1,66 @@
+name: check
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  vaults:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cache/solana
+            ~/.local/share/solana
+            bench/target
+          key: vaults-3.0.13-${{ hashFiles('**/Cargo.lock') }}
+      - run: |
+          [ -x ~/.local/share/solana/install/active_release/bin/cargo-build-sbf ] ||
+            sh -c "$(curl -sSfL https://release.anza.xyz/v3.0.13/install)"
+          echo "$HOME/.local/share/solana/install/active_release/bin" >> "$GITHUB_PATH"
+      - run: cd vault-rat && cargo build-sbf
+      - run: cd vault-pinocchio && cargo build-sbf
+      - run: cd bench && cargo run --locked
+  parser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 proofs/same.py
+      - run: cd sdk && cargo test --release
+      - run: rustup toolchain install nightly --profile minimal -c miri -c rust-src
+      - run: cd sdk && cargo +nightly miri test
+  proofs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    env:
+      # An unofficial build of anthropics/rattle at 3237c1496.
+      URL: https://github.com/Decryptu/rattle-prebuilt/releases/download/build-3237c1496/rattle-bootstrapped.tar.zst
+      SHA: 90d6f508b55c08c34d7ed2f948891975eb593b5cfc6d047a7a9200d4191fb03c
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/cache@v4
+        with:
+          path: ~/bazel-disk
+          key: proofs-3237c1496-${{ github.sha }}
+          restore-keys: proofs-3237c1496-
+      - run: |
+          grep -q avx2 /proc/cpuinfo; nproc; free -g | head -2
+          curl -sSfL "$URL" -o /tmp/rattle.tar.zst
+          echo "$SHA  /tmp/rattle.tar.zst" | sha256sum -c
+          mkdir .rattle && tar --zstd -xf /tmp/rattle.tar.zst -C .rattle && ls .rattle/rattle/rattle/build
+      - name: Prove the rules
+        run: cd proofs && bazel build --disk_cache ~/bazel-disk --verbose_failures //rules
+      - name: Broken rules must not prove
+        run: |
+          cd proofs && cp -r rules broken
+          sed -i 's/"rules"/"broken"/' broken/BUILD.bazel
+          sed -i 's/Some(balance - amount)/Some(balance)/' broken/src/lib.rt
+          ! cmp -s rules/src/lib.rt broken/src/lib.rt
+          if bazel build --disk_cache ~/bazel-disk //broken > /tmp/broken.log 2>&1; then echo "it proved!"; exit 1; fi
+          tail -60 /tmp/broken.log
+          grep -q after_withdraw /tmp/broken.log

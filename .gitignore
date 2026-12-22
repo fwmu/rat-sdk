@@ -1,1 +1,4 @@
 target/
+.rattle/
+bazel-*
+sdk/Cargo.lock
