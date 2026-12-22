@@ -65,7 +65,7 @@ jobs:
           echo "$SHA  /tmp/rattle.tar.zst" | sha256sum -c
           mkdir .rattle && tar --zstd -xf /tmp/rattle.tar.zst -C .rattle && ls .rattle/rattle/rattle/build
       - name: Prove the rules
-        run: cd proofs && bazel build --disk_cache ~/bazel-disk --color=no --curses=no --show_progress_rate_limit=30 //rules //walk
+        run: cd proofs && bazel build --disk_cache ~/bazel-disk --color=no --curses=no --show_progress_rate_limit=30 //rules //walk //checks
       - name: Broken code must not prove
         run: |
           cd proofs
@@ -80,6 +80,8 @@ jobs:
             grep -q "^error: ${4:-.$2. has goals}" /tmp/broken.log
           }
           broken rules after_withdraw 's/Some(balance - amount)/Some(balance)/'
+          broken checks may_use '0,/if !equal(data, user)/s//if false/'
+          broken checks may_open '0,/if !vault_signed/s//if false/'
           broken walk next 's/at + 10336/at + 10328/'
           broken walk walk '0,/return None;/s///'
           # The counterexample is an address equal to the one before it.

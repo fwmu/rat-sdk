@@ -1,0 +1,98 @@
+//! `vault-rat/src/checks.rs` with contracts. The bodies of `refuse`, `equal` and `zero` differ.
+
+pub const BAD_DATA: u64 = 10;
+pub const NOT_SIGNED: u64 = 11;
+pub const NOT_OURS: u64 = 12;
+pub const WRONG_OWNER: u64 = 13;
+pub const ALREADY_SET: u64 = 15;
+
+#[inline(always)]
+#[total]
+pub fn refuse(code: u64) -> u64
+    ensures { result ≡ code }
+{
+    code
+}
+
+#[inline(always)]
+#[total]
+fn equal(a: &[u8], b: &[u8]) -> bool
+    requires { (32 ≤ length a.now) × (32 ≤ length b.now) }
+    ensures { result ≡ true → specs.Same a.now b.now 32 }
+{
+    let mut i = 0;
+    while i < 32 {
+        if a[i] != b[i] {
+            return false;
+        }
+        i += 1;
+    }
+    true
+}
+
+#[inline(always)]
+#[total]
+fn zero(a: &[u8]) -> bool
+    requires { 40 ≤ length a.now }
+    ensures { result ≡ true → specs.Zero a.now 40 }
+{
+    let mut i = 0;
+    while i < 40 {
+        if a[i] != 0 {
+            return false;
+        }
+        i += 1;
+    }
+    true
+}
+
+#[inline(always)]
+#[total]
+pub fn may_use(signed: bool, held_by: &[u8], program: &[u8], data: &[u8], user: &[u8]) -> u64
+    requires { (32 ≤ length held_by.now) × (32 ≤ length program.now) × (32 ≤ length user.now) }
+    ensures signed { result ≡ 0 → signed ≡ true }
+    ensures ours { result ≡ 0 → specs.Same held_by.now program.now 32 }
+    ensures sized { result ≡ 0 → length data.now ≡ 40 }
+    ensures owner { result ≡ 0 → specs.Same data.now user.now 32 }
+{
+    if !signed {
+        return refuse(NOT_SIGNED);
+    }
+    if !equal(held_by, program) {
+        return refuse(NOT_OURS);
+    }
+    if data.len() != 40 {
+        return refuse(BAD_DATA);
+    }
+    if !equal(data, user) {
+        return refuse(WRONG_OWNER);
+    }
+    0
+}
+
+#[inline(always)]
+#[total]
+pub fn may_open(signed: bool, held_by: &[u8], program: &[u8], vault_signed: bool, data: &[u8]) -> u64
+    requires { (32 ≤ length held_by.now) × (32 ≤ length program.now) }
+    ensures signed { result ≡ 0 → (signed ≡ true) × (vault_signed ≡ true) }
+    ensures ours { result ≡ 0 → specs.Same held_by.now program.now 32 }
+    ensures sized { result ≡ 0 → length data.now ≡ 40 }
+    ensures empty { result ≡ 0 → specs.Zero data.now 40 }
+{
+    if !signed {
+        return refuse(NOT_SIGNED);
+    }
+    if !equal(held_by, program) {
+        return refuse(NOT_OURS);
+    }
+    if !vault_signed {
+        return refuse(NOT_SIGNED);
+    }
+    if data.len() != 40 {
+        return refuse(BAD_DATA);
+    }
+    if !zero(data) {
+        return refuse(ALREADY_SET);
+    }
+    0
+}

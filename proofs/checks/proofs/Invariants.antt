@@ -1,0 +1,18 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Rattle.checks.crate.given use equal-given, zero-given
+from Rattle.checks.specs use Same, Zero
+from Prim.Native.Nat use ◌-◌, ◌≤◌
+
+abbrev pub equal {𝓁} : (generics : _) → equal-given {𝓁, _} generics
+equal generics = record {
+  loop-i = λ now. (now.i ≤ 32) × Same now.a.now now.b.now now.i;
+  loop-i-measure = λ now. 32 - now.i;
+}
+
+abbrev pub zero {𝓁} : (generics : _) → zero-given {𝓁, _} generics
+zero generics = record {
+  loop-i = λ now. (now.i ≤ 40) × Zero now.a.now now.i;
+  loop-i-measure = λ now. 40 - now.i;
+}
