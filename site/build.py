@@ -5,7 +5,7 @@ from pathlib import Path
 
 here = Path(__file__).parent
 rows = json.loads(Path(sys.argv[1]).read_text())
-whole = [r for r in rows if "withdraw" in r]  # Rootbit can't withdraw, so it has no total
+whole = [r for r in rows if "withdraw" in r]  # Rootbit's vault has no withdraw, so it has no total
 price = float(sys.argv[2])
 commit = os.environ.get("GITHUB_SHA", "")
 REPO = "https://github.com/fwmu/rat-sdk"
@@ -30,14 +30,14 @@ def name(r):
     return f'<th scope="row"><div><img src="{logo}" alt="" width="24" height="24"><span><a href="{LINK[r["name"]]}">{n}</a> <small>{html.escape(r["version"])}</small></span></div></th>'
 
 def number(r, c):
-    if c not in r:
-        return "<td>–</td>"
+    if c not in r:  # One note covers the size and both costs.
+        return {"withdraw": '<td class="none">can’t yet</td>', "bytes": '<td class="none" colspan="3">not the full vault</td>'}.get(c, "")
     text = f"{r[c] / 1e9:.5f}" if c == "lamports" else f"{r[c]:,}"
     return f'<td class="best">{text}</td>' if r[c] == best[c] else f"<td>{text}</td>"
 
 def dollars(r):
     if "lamports" not in r:
-        return "<td>–</td>"
+        return ""
     text, lowest = (f"${n / 1e9 * price:,.2f}" for n in (r["lamports"], best["lamports"]))
     return f'<td class="best">{text}</td>' if text == lowest else f"<td>{text}</td>"
 

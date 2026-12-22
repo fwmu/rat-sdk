@@ -40,6 +40,7 @@ th:first-child { padding-left: 0; text-align: left }
 tbody th div { display: flex; align-items: center; gap: 12px }
 tbody th a { text-decoration: none }
 small { color: var(--soft); font-size: 13px }
+.none { color: var(--soft) }
 .best { color: var(--red); font-weight: 600 }
 ul { max-width: 640px; margin: 0; padding-left: 18px }
 li { margin: 8px 0 }
@@ -63,7 +64,7 @@ pre { margin: 0; padding: 18px 20px; overflow-x: auto; border: 1px solid var(--l
 <h2 id="results">Results</h2>
 {{RESULTS}}
 <p>The same small SOL vault in each framework. Open, deposit and withdraw are in compute units. Lower is better, and the lowest is in red. Dollars are at a SOL price of {{PRICE}}.</p>
-<p>Rootbit is a language of its own. It has no way to pay SOL out of an account, so it can’t do the whole vault. Its open and deposit are two separate programs, of {{ROOTBIT}}, so together they are smaller than ours. It also has <a href="https://github.com/SrMessiSOL/rootbit/tree/main/compare">a benchmark of 14 finance calculations</a>, which we haven’t run rat-sdk on.</p>
+<p>Rootbit is a language of its own. We found no way for it to take part of the SOL straight out of its own account, as the other vaults do. A slower design that asks the System program to send it might work, but we haven’t built one. Its open and deposit are two separate programs, of {{ROOTBIT}}, so together they are smaller than ours. It also has <a href="https://github.com/SrMessiSOL/rootbit/tree/main/compare">a benchmark of 14 finance calculations</a>, which we haven’t run rat-sdk on.</p>
 
 <h2>Accounts you didn’t ask for</h2>
 {{STRICT}}

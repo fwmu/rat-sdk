@@ -48,7 +48,8 @@ fn one(name: &str, version: &str, so: &str, shape: Shape) -> String {
     )
 }
 
-/// Rootbit has no way to pay lamports out of an account, so it can't withdraw. Its open and
+/// We found no way for Rootbit to take part of the lamports out of its own account, so its
+/// vault has no withdraw. Its open and
 /// deposit are a program each, which saves it from having to tell them apart.
 fn rootbit() -> Option<String> {
     let so = |call| format!("../frameworks/rootbit/{call}.so");
