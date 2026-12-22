@@ -1,4 +1,4 @@
-<p align="center"><img src="assets/logo.svg" width="200" alt="rat-sdk logo: the outline of a running rat"></p>
+<p align="center"><img src="assets/logo.svg" width="160" alt="rat-sdk logo: a white rat running on a red square"></p>
 
 # rat-sdk
 
