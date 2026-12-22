@@ -40,7 +40,7 @@ fn next(input: Raw, at: usize) -> usize
 #[total]
 pub fn walk<const N: usize>(input: Raw) -> Option<([usize; N], usize)>
     requires { specs.Valid input.now N }
-    ensures starts { (r : _) → result ≡ Some r → (i : ℕ) → i < N → get_or r.0 i 0 ≡ specs.start input.now i }
+    ensures starts { (r : _) → result ≡ Some r → specs.Starts r.0 input.now N }
     ensures ends { (r : _) → result ≡ Some r → r.1 ≡ specs.start input.now N }
     ensures distinct { (r : _) → result ≡ Some r → specs.Clean input.now N }
 {

@@ -4,6 +4,7 @@
 
 pub mod input;
 pub mod system;
+mod walk;
 
 pub use input::{parse, Account, Input};
 

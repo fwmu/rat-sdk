@@ -1,7 +1,8 @@
 -- The layout of the input that Solana's runtime gives a program.
 
 from Prim.Native.Nat use ℕ, zero, suc, ◌+◌, ◌*◌, ◌/◌, ◌<◌, ◌≤◌
-from native.List use List, length, get_or
+from std.List use List
+from native.List use length, get_or
 from std.Path use ◌≡◌
 
 abbrev pub byte : List ℕ → ℕ → ℕ
@@ -29,3 +30,7 @@ Clean input n = (i : ℕ) → i < n → byte input (start input i) ≡ 255
 abbrev pub Valid : List ℕ → ℕ → Type 0
 Valid input n = (i : ℕ) → i < n → Clean input i →
   (start input i < length input) × (byte input (start input i) ≡ 255 → start input (suc i) ≤ length input)
+
+-- `found` holds the start of each of the first `n` accounts.
+abbrev pub Starts : List ℕ → List ℕ → ℕ → Type 0
+Starts found input n = (i : ℕ) → i < n → get_or found i 0 ≡ start input i

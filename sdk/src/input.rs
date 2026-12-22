@@ -1,10 +1,5 @@
-//! The only module that reads the runtime's input buffer.
-use crate::{Address, ERR_ACCOUNTS, ERR_DUPLICATE};
-use core::mem::MaybeUninit;
-
-/// Bytes the runtime reserves after each account's data.
-const GROWTH: usize = 10 * 1024;
-const NOT_DUPLICATE: u8 = 0xff;
+//! Turns the runtime's input into accounts, at the places that `walk` finds.
+use crate::{walk::walk, Address, ERR_ACCOUNTS, ERR_DUPLICATE};
 
 /// The runtime's fixed header, which each account's data follows.
 #[repr(C)]
@@ -94,24 +89,12 @@ pub unsafe fn parse<'a, const N: usize>(input: *mut u8) -> Result<Input<'a, N>, 
     if *(input as *const u64) != N as u64 {
         return Err(ERR_ACCOUNTS);
     }
-    let mut at = input.add(8);
-    let mut accounts = [const { MaybeUninit::<Account>::uninit() }; N];
-    let mut i = 0;
-    while i < N {
-        let header = at as *mut Header;
-        if (*header).marker != NOT_DUPLICATE {
-            return Err(ERR_DUPLICATE);
-        }
-        accounts.get_unchecked_mut(i).write(Account(header));
-        // The input is 8-aligned, so rounding the length up is enough.
-        let len = ((*header).data_len as usize + 7) & !7;
-        // Header, data, room to grow, then the rent epoch.
-        at = at.add(88 + GROWTH + 8 + len);
-        i += 1;
-    }
-    let len = *(at as *const u64) as usize;
-    let data = core::slice::from_raw_parts(at.add(8), len);
-    let program = &*(at.add(8 + len) as *const Address);
-    let accounts = core::ptr::read(accounts.as_ptr() as *const [Account; N]);
+    let Some((starts, end)) = walk::<N>(input) else {
+        return Err(ERR_DUPLICATE);
+    };
+    let accounts = starts.map(|at| Account(input.add(at) as *mut Header));
+    let len = *(input.add(end) as *const u64) as usize;
+    let data = core::slice::from_raw_parts(input.add(end + 8), len);
+    let program = &*(input.add(end + 8 + len) as *const Address);
     Ok(Input { accounts, data, program })
 }
