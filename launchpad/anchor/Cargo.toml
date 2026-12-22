@@ -1,0 +1,18 @@
+[package]
+name = "launchpad-anchor"
+version = "0.0.1"
+edition = "2021"
+[lib]
+crate-type = ["cdylib", "lib"]
+[lints.rust]
+unexpected_cfgs = "allow"
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+overflow-checks = false
+panic = "abort"
+[workspace]
+[dependencies]
+anchor-lang = "1.2.2"
+anchor-spl = "1.2.2"

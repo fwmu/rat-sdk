@@ -5,3 +5,4 @@ sdk/Cargo.lock
 bench/results.json
 site/out/
 frameworks/rootbit/*.so
+bench/launchpad.json

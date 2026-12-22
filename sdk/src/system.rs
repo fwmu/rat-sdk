@@ -20,9 +20,11 @@ pub fn transfer(from: &mut Account, to: &mut Account, lamports: u64) -> Result<(
     invoke_two(&SYSTEM, (from, true, true), (to, true, false), data, &[])
 }
 
-/// Creates `new` with `space` zeroed bytes, owned by `owner`. `seeds` sign for it.
+/// Creates `new` with `space` zeroed bytes, owned by `owner`, and brings it up to `lamports`.
+/// `new` signs, or `signers` holds its seeds if it's this program's.
 ///
-/// It fails if `new` already holds lamports, which anyone can send to an address.
+/// It works even if someone has already sent lamports to `new`, and fails if `new` is in use.
+/// It needs SIMD-0312, which is live on mainnet.
 #[inline(always)]
 pub fn create_account(
     payer: &mut Account,
@@ -30,11 +32,13 @@ pub fn create_account(
     lamports: u64,
     space: u64,
     owner: &Address,
-    seeds: &[&[u8]],
+    signers: &[&[&[u8]]],
 ) -> Result<(), u64> {
     let mut data = [0u8; 52];
+    let lamports = lamports.saturating_sub(new.lamports());
+    data[0] = 13;
     data[4..12].copy_from_slice(&lamports.to_le_bytes());
     data[12..20].copy_from_slice(&space.to_le_bytes());
     data[20..52].copy_from_slice(owner);
-    invoke_two(&SYSTEM, (payer, true, true), (new, true, true), &data, &[seeds])
+    invoke_two(&SYSTEM, (new, true, true), (payer, true, true), &data, signers)
 }

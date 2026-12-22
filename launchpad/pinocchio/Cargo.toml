@@ -1,0 +1,21 @@
+[package]
+name = "launchpad-pinocchio"
+version = "0.0.1"
+edition = "2021"
+[lib]
+crate-type = ["cdylib"]
+[lints.rust]
+unexpected_cfgs = "allow"
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+overflow-checks = false
+panic = "abort"
+[features]
+r2 = [] # Pinocchio's newer entrypoint
+[workspace]
+[dependencies]
+pinocchio = { version = "0.12", default-features = false }
+pinocchio-system = "0.7"
+pinocchio-token = "0.9"

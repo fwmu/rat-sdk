@@ -1,5 +1,6 @@
 //! Runs both vaults through the same cases in LiteSVM, checks they agree, prints compute units.
 mod frameworks;
+mod launchpad;
 mod tokens;
 use litesvm::LiteSVM;
 use solana_account::Account;
@@ -156,6 +157,7 @@ fn main() {
     }); });
     tokens::run("../vault-token/target/deploy/vault_token.so");
     frameworks::run();
+    launchpad::run();
     println!("{differ} unexpected differences");
     std::process::exit((differ > 0) as i32);
 }

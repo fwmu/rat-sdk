@@ -30,6 +30,10 @@ jobs:
           for f in native anchor steel quasar; do
             (cd frameworks/$f && cargo build-sbf --tools-version v1.59 -- --locked)
           done
+          for f in rat pinocchio anchor; do
+            (cd launchpad/$f && cargo build-sbf --tools-version v1.59 -- --locked)
+          done
+          (cd launchpad/pinocchio && cargo build-sbf --tools-version v1.59 --features r2 --sbf-out-dir target/r2 -- --locked)
           git clone -q https://github.com/SrMessiSOL/rootbit /tmp/rootbit
           git -C /tmp/rootbit checkout -q ec5fd4d
           for f in open deposit; do
@@ -40,7 +44,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: results
-          path: bench/results.json
+          path: |
+            bench/results.json
+            bench/launchpad.json
   parser:
     runs-on: ubuntu-24.04
     timeout-minutes: 15

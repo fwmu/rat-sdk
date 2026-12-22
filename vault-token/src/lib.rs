@@ -45,7 +45,7 @@ fn run(accounts: [Account; 6], data: &[u8], program: &Address) -> Result<(), u64
         // Only the state's address may ever move the vault's tokens.
         if token::authority(&held) != Some(state.key()) { return Err(refuse(NOT_OURS)); }
         // The System program refuses if the seeds don't give `state`, or if it exists.
-        system::create_account(&mut user, &mut state, rent, SPACE as u64, program, &seeds)?;
+        system::create_account(&mut user, &mut state, rent, SPACE as u64, program, &[&seeds])?;
         let s = state.data_mut();
         if s.len() != SPACE { return Err(refuse(BAD_DATA)); }
         s[..32].copy_from_slice(&user_key);
