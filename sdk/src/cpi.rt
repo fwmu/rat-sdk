@@ -62,7 +62,7 @@ fn info(a: &Account) -> Info {
 }
 
 #[allow(improper_ctypes)] // The runtime reads `&[T]` as a pointer and a length.
-extern "C" {
+unsafe extern "C" {
     fn sol_invoke_signed_c(i: *const Instruction, a: *const Info, n: u64, s: *const &[&[u8]], sn: u64) -> u64;
 }
 

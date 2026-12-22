@@ -2,7 +2,7 @@
 use crate::Address;
 
 #[allow(improper_ctypes)] // The runtime reads `&[T]` as a pointer and a length.
-extern "C" {
+unsafe extern "C" {
     fn sol_create_program_address(s: *const &[u8], n: u64, program: *const Address, out: *mut Address) -> u64;
 }
 
