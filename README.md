@@ -39,9 +39,9 @@ The same SOL vault, written with rat-sdk and with Pinocchio 0.9.3, run in LiteSV
 
 | | rat-sdk | Pinocchio |
 |---|---:|---:|
-| Open | 107 | 103 |
-| Deposit | 1,352 | 1,452 |
-| Withdraw | 103 | 99 |
+| Open | 103 | 103 |
+| Deposit | 1,325 | 1,452 |
+| Withdraw | 101 | 99 |
 
 This is one small program, so expect other programs to differ.
 
