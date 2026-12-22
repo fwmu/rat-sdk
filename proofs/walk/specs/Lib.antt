@@ -1,0 +1,31 @@
+-- The layout of the input that Solana's runtime gives a program.
+
+from Prim.Native.Nat use ℕ, zero, suc, ◌+◌, ◌*◌, ◌/◌, ◌<◌, ◌≤◌
+from native.List use List, length, get_or
+from std.Path use ◌≡◌
+
+abbrev pub byte : List ℕ → ℕ → ℕ
+byte input at = get_or input at 0
+
+-- Eight bytes, lowest first.
+abbrev pub word : List ℕ → ℕ → ℕ
+word input at =
+  byte input at + 256 * byte input (at + 1) + 65536 * byte input (at + 2) + 16777216 * byte input (at + 3)
+  + 4294967296 * (byte input (at + 4) + 256 * byte input (at + 5) + 65536 * byte input (at + 6) + 16777216 * byte input (at + 7))
+
+-- The header, the data rounded up, 10 KiB to grow and the rent epoch.
+abbrev pub next : List ℕ → ℕ → ℕ
+next input at = at + 10336 + (word input (at + 80) + 7) / 8 * 8
+
+-- Where account `i` starts, if none before it is a duplicate.
+abbrev pub start : List ℕ → ℕ → ℕ
+start input zero = 8
+start input (suc i) = next input (start input i)
+
+abbrev pub Clean : List ℕ → ℕ → Type 0
+Clean input n = (i : ℕ) → i < n → byte input (start input i) ≡ 255
+
+-- What we trust the runtime for: `n` accounts, each whole unless it is a duplicate.
+abbrev pub Valid : List ℕ → ℕ → Type 0
+Valid input n = (i : ℕ) → i < n → Clean input i →
+  (start input i < length input) × (byte input (start input i) ≡ 255 → start input (suc i) ≤ length input)

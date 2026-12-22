@@ -1,0 +1,59 @@
+//! `sdk/src/walk.rs` with contracts. Only the bodies of `byte` and `word` differ.
+
+#![targets("x86_64-linux")]
+
+pub type Raw<'a> = &'a [u8];
+
+#[inline(always)]
+#[total]
+fn byte(input: Raw, at: usize) -> u8
+    requires { at < length input.now }
+    ensures { result ≡ specs.byte input.now at }
+{
+    input[at]
+}
+
+#[inline(always)]
+#[total]
+fn word(input: Raw, at: usize) -> usize
+    requires { at + 8 ≤ length input.now }
+    ensures { result ≡ specs.word input.now at }
+{
+    let low = byte(input, at) as usize + 256 * byte(input, at + 1) as usize
+        + 65536 * byte(input, at + 2) as usize + 16777216 * byte(input, at + 3) as usize;
+    let high = byte(input, at + 4) as usize + 256 * byte(input, at + 5) as usize
+        + 65536 * byte(input, at + 6) as usize + 16777216 * byte(input, at + 7) as usize;
+    low + 4294967296 * high
+}
+
+#[inline(always)]
+#[total]
+fn next(input: Raw, at: usize) -> usize
+    requires { specs.next input.now at ≤ length input.now }
+    ensures { result ≡ specs.next input.now at }
+{
+    let len = word(input, at + 80);
+    at + 10336 + (len + 7) / 8 * 8
+}
+
+#[inline(always)]
+#[total]
+pub fn walk<const N: usize>(input: Raw) -> Option<([usize; N], usize)>
+    requires { specs.Valid input.now N }
+    ensures starts { (r : _) → result ≡ Some r → (i : ℕ) → i < N → get_or r.0 i 0 ≡ specs.start input.now i }
+    ensures ends { (r : _) → result ≡ Some r → r.1 ≡ specs.start input.now N }
+    ensures distinct { (r : _) → result ≡ Some r → specs.Clean input.now N }
+{
+    let mut found = [0; N];
+    let mut at = 8;
+    let mut i = 0;
+    while i < N {
+        if byte(input, at) != 255 {
+            return None;
+        }
+        found[i] = at;
+        at = next(input, at);
+        i += 1;
+    }
+    Some((found, at))
+}

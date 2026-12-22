@@ -59,7 +59,7 @@ jobs:
           echo "$SHA  /tmp/rattle.tar.zst" | sha256sum -c
           mkdir .rattle && tar --zstd -xf /tmp/rattle.tar.zst -C .rattle && ls .rattle/rattle/rattle/build
       - name: Prove the rules
-        run: cd proofs && bazel build --disk_cache ~/bazel-disk --color=no --curses=no --show_progress_rate_limit=30 //rules
+        run: cd proofs && bazel build --disk_cache ~/bazel-disk --color=no --curses=no --show_progress_rate_limit=30 //rules //walk
       - name: Broken rules must not prove
         run: |
           cd proofs && cp -r rules broken
