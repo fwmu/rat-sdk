@@ -1,10 +1,12 @@
-"""Builds the website from the benchmark's results: python3 site/build.py bench/results.json"""
-import html, json, os, shutil, sys
+"""Builds the website from the benchmark's results and the price of SOL in dollars:
+python3 site/build.py bench/results.json 57.36"""
+import datetime, html, json, os, shutil, sys
 from pathlib import Path
 
 here = Path(__file__).parent
 rows = json.loads(Path(sys.argv[1]).read_text())
 whole = [r for r in rows if "withdraw" in r]  # Rootbit can't withdraw, so it has no total
+price = float(sys.argv[2])
 commit = os.environ.get("GITHUB_SHA", "")
 REPO = "https://github.com/fwmu/rat-sdk"
 LOGO = {"rat-sdk": "logo.svg", "Pinocchio, r2": "logos/pinocchio.png"}
@@ -33,13 +35,19 @@ def number(r, c):
     text = f"{r[c] / 1e9:.5f}" if c == "lamports" else f"{r[c]:,}"
     return f'<td class="best">{text}</td>' if r[c] == best[c] else f"<td>{text}</td>"
 
+def dollars(r):
+    if "lamports" not in r:
+        return "<td>–</td>"
+    text = f"${r['lamports'] / 1e9 * price:,.2f}"
+    return f'<td class="best">{text}</td>' if r["lamports"] == best["lamports"] else f"<td>{text}</td>"
+
 def table(head, body):
     head = "".join(f'<th scope="col">{h}</th>' for h in head)
     return f'<div class="wide"><table><thead><tr>{head}</tr></thead><tbody>{"".join(f"<tr>{b}</tr>" for b in body)}</tbody></table></div>'
 
 results = table(
-    ["", "Open", "Deposit", "Withdraw", "Bytes", "SOL to deploy"],
-    [name(r) + "".join(number(r, c) for c in columns) for r in rows],
+    ["", "Open", "Deposit", "Withdraw", "Bytes", "SOL to deploy", "In dollars"],
+    [name(r) + "".join(number(r, c) for c in columns) + dollars(r) for r in rows],
 )
 word = lambda yes: '<td class="best">refused</td>' if yes else "<td>accepted</td>"
 strict = table(
@@ -49,9 +57,10 @@ strict = table(
 attacks = min(r["attacks_refused"] for r in whole)
 measured = f' Measured at commit <a href="{REPO}/commit/{commit}">{commit[:7]}</a>.' if commit else ""
 
+today = datetime.date.today()
 rootbit = next((f'{r["open_bytes"]:,} and {r["deposit_bytes"]:,} bytes' for r in rows if "open_bytes" in r), "")
 page = (here / "page.html").read_text()
-for key, value in {"ROOTBIT": rootbit, "RESULTS": results, "STRICT": strict, "ATTACKS": str(attacks), "MEASURED": measured}.items():
+for key, value in {"PRICE": f"${price:,.2f} on {today:%B} {today.day}, {today.year}", "ROOTBIT": rootbit, "RESULTS": results, "STRICT": strict, "ATTACKS": str(attacks), "MEASURED": measured}.items():
     page = page.replace("{{" + key + "}}", value)
 assert "{{" not in page
 

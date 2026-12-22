@@ -116,7 +116,9 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: results
-      - run: python3 site/build.py results.json
+      - run: |
+          price=$(curl -sf --retry 5 --retry-all-errors https://api.coinbase.com/v2/prices/SOL-USD/spot | jq -er .data.amount)
+          python3 site/build.py results.json "$price"
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site/out
