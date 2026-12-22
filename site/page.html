@@ -45,6 +45,9 @@ small { color: var(--soft); font-size: 13px }
 ul { max-width: 640px; margin: 0; padding-left: 18px }
 li { margin: 8px 0 }
 li::marker { color: var(--soft) }
+.get { display: flex; align-items: center; gap: 16px; margin-top: 28px }
+.get a { display: flex }
+.get img { width: 32px; height: 32px; object-fit: contain }
 pre { margin: 0; padding: 18px 20px; overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; color: var(--strong); font: 14px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace }
 @media (max-width: 560px) { nav { gap: 16px } main { padding-top: 40px } .intro { font-size: 18px } h2 { margin-top: 48px } nav .in-page { display: none } table { font-size: 14px } thead th { font-size: 12px } th, td { padding-left: 12px } th:first-child { position: sticky; left: 0; background: var(--back) } tbody th div { gap: 8px } img { width: 20px; height: 20px } td + td + td { padding-left: 10px } table small { display: none } pre { font-size: 12px; padding: 14px } }
 </style>
@@ -56,8 +59,6 @@ pre { margin: 0; padding: 18px 20px; overflow-x: auto; border: 1px solid var(--l
 <a class="in-page" href="#launchpad">launchpad</a>
 <a class="in-page" href="#proven">proven</a>
 <a href="https://github.com/fwmu/rat-sdk">github</a>
-<a href="https://crates.io/crates/rat-sdk">crates.io</a>
-<a href="https://www.npmjs.com/package/rat-sdk">npm</a>
 <a href="https://x.com/ratsdk">x</a>
 </nav></header>
 <main>
@@ -116,11 +117,9 @@ pub unsafe extern "C" fn entrypoint(input: *mut u8, data: *const u8) -&gt; u64 {
         Err(e) =&gt; e,
     }
 }</code></pre>
-<p>Start a program. You need Node, Rust and the Solana CLI.</p>
-<pre><code>npx rat-sdk my-program
-cd my-program
-cargo build-sbf --tools-version v1.59</code></pre>
-<p>The library is on <a href="https://crates.io/crates/rat-sdk">crates.io</a>, the starter is on <a href="https://www.npmjs.com/package/rat-sdk">npm</a>, and the code is on <a href="https://github.com/fwmu/rat-sdk">GitHub</a>.</p>
+<p class="get">Get it from <a href="https://www.npmjs.com/package/rat-sdk" aria-label="npm" title="npm"><img src="logos/npm.svg" alt="" width="32" height="32"></a>
+<a href="https://crates.io/crates/rat-sdk" aria-label="crates.io" title="crates.io"><img src="logos/crates.png" alt="" width="32" height="32"></a>
+<a href="https://github.com/fwmu/rat-sdk" aria-label="GitHub" title="GitHub"><img src="logos/github.svg" alt="" width="32" height="32"></a></p>
 </main>
 </body>
 </html>
