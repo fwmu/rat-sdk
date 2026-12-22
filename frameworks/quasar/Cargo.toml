@@ -1,0 +1,22 @@
+[package]
+name = "vault-quasar"
+version = "0.0.1"
+edition = "2021"
+[lib]
+crate-type = ["cdylib", "lib"]
+[lints.rust]
+unexpected_cfgs = "allow"
+[features]
+alloc = []
+client = []
+debug = []
+idl-build = ["quasar-lang/idl-build"]
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+overflow-checks = false
+panic = "abort"
+[workspace]
+[dependencies]
+quasar-lang = { git = "https://github.com/blueshift-gg/quasar", rev = "b0de7db" }

@@ -27,8 +27,15 @@ jobs:
           (cd vault-token && cargo build-sbf --tools-version v1.59)
           (cd vault-pinocchio && cargo build-sbf --tools-version v1.59)
           (cd vault-pinocchio && cargo build-sbf --tools-version v1.59 --features r2 --sbf-out-dir target/r2)
+          for f in native anchor steel quasar; do
+            (cd frameworks/$f && cargo build-sbf --tools-version v1.59 -- --locked)
+          done
           wait $bench
       - run: cd bench && cargo +1.99.1 run --locked
+      - uses: actions/upload-artifact@v4
+        with:
+          name: results
+          path: bench/results.json
   parser:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -87,3 +94,26 @@ jobs:
           broken walk walk '0,/return None;/s///'
           # The counterexample is an address equal to the one before it.
           broken walk listed 's/at <= last/at < last/' '.*the goal fails, at .known.loop-i.last. = 0, .known.word-at.result. = 0'
+  site:
+    needs: [vaults, parser, miri, proofs]
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: results
+      - run: python3 site/build.py results.json
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site/out
+      - id: deploy
+        uses: actions/deploy-pages@v4

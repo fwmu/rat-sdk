@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>rat-sdk</title>
+<meta name="description" content="A small library for Solana programs, with the code that finds your accounts proven. Measured against Pinocchio, Quasar, Steel, solana-program and Anchor.">
+<meta property="og:title" content="rat-sdk">
+<meta property="og:description" content="A small library for Solana programs, with the code that finds your accounts proven.">
+<meta property="og:image" content="https://fwmu.github.io/rat-sdk/logo.png">
+<meta property="og:url" content="https://fwmu.github.io/rat-sdk/">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:site" content="@ratsdk">
+<link rel="icon" href="logo.svg">
+<style>
+:root { color-scheme: light dark; --back: #fff; --text: #3f4654; --strong: #0d1117; --soft: #6b7280; --line: #e6e8eb; --red: #c9402a }
+@media (prefers-color-scheme: dark) { :root { --back: #111214; --text: #b9bec7; --strong: #f3f4f6; --soft: #8d95a1; --line: #2a2d32; --red: #f0745c } }
+* { box-sizing: border-box }
+body { margin: 0; background: var(--back); color: var(--text); font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif }
+header { border-bottom: 1px solid var(--line) }
+nav, main { max-width: 860px; margin: 0 auto; padding: 0 24px }
+nav { display: flex; align-items: center; gap: 22px; height: 60px }
+nav .home { display: flex; align-items: center; gap: 10px; margin-right: auto; color: var(--strong); font-weight: 500 }
+nav a { color: var(--soft); text-decoration: none }
+nav a:hover { color: var(--strong) }
+main { padding-top: 64px; padding-bottom: 96px }
+.intro { max-width: 600px; margin: 0; font-size: 19px }
+.intro + .intro { margin-top: 16px }
+h2 { margin: 64px 0 14px; color: var(--soft); font-size: 14px; font-weight: 500 }
+p { max-width: 640px; margin: 14px 0 }
+strong { color: var(--strong); font-weight: 500 }
+a { color: var(--strong); text-decoration-color: var(--line); text-underline-offset: 4px }
+a:hover { text-decoration-color: currentColor }
+a:focus-visible, .wide:focus-visible { outline: 2px solid var(--red); outline-offset: 3px }
+img { border-radius: 6px; flex: none }
+.wide { overflow-x: auto }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums }
+th, td { padding: 11px 0 11px 20px; border-bottom: 1px solid var(--line); text-align: right; font-weight: 400; white-space: nowrap }
+thead th { color: var(--soft); font-size: 14px }
+th:first-child { padding-left: 0; text-align: left }
+tbody th { display: flex; align-items: center; gap: 12px }
+tbody th a { text-decoration: none }
+small { color: var(--soft); font-size: 13px }
+.best { color: var(--red); font-weight: 600 }
+ul { max-width: 640px; margin: 0; padding-left: 18px }
+li { margin: 8px 0 }
+li::marker { color: var(--soft) }
+pre { margin: 0; padding: 18px 20px; overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; color: var(--strong); font: 14px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace }
+@media (max-width: 560px) { nav { gap: 16px } main { padding-top: 40px } .intro { font-size: 18px } h2 { margin-top: 48px } nav .in-page { display: none } }
+</style>
+</head>
+<body>
+<header><nav>
+<a class="home" href="./"><img src="logo.svg" alt="" width="28" height="28">rat-sdk</a>
+<a class="in-page" href="#results">results</a>
+<a class="in-page" href="#proven">proven</a>
+<a href="https://github.com/fwmu/rat-sdk">github</a>
+<a href="https://x.com/ratsdk">x</a>
+</nav></header>
+<main>
+<p class="intro">rat-sdk is a small library for writing Solana programs in Rust. The code that finds your accounts is <strong>proven</strong> in <a href="https://github.com/anthropics/rattle">Rattle</a>, not just tested.</p>
+<p class="intro">It is experimental and unaudited. Don’t use it with real funds yet.</p>
+
+<h2 id="results">Results</h2>
+{{RESULTS}}
+<p>The same small SOL vault in each framework. Open, deposit and withdraw are in compute units. Lower is better, and the lowest is in red.</p>
+
+<h2>Accounts you didn’t ask for</h2>
+{{STRICT}}
+<p>What the vault does when it’s sent one account too many, or the user again where the System program should be. A program can check for this itself in any framework. rat-sdk does it by default.</p>
+
+<h2 id="proven">Proven</h2>
+<ul>
+<li>Finding the accounts never reads outside what the runtime provides.</li>
+<li>No account is ever given to your program twice.</li>
+<li>Our vault only opens, pays in or pays out if the right person signed, the program holds the vault, and its owner matches.</li>
+<li>Our vault never pays out more than its balance, and the balance afterwards is exact.</li>
+</ul>
+
+<h2>Only tested, or trusted</h2>
+<ul>
+<li>Reading an account’s fields, and calls into other programs.</li>
+<li>That the vault runs its proven checks in the right order.</li>
+<li>The compiler that turns Rust into Solana bytecode, and the runtime itself.</li>
+</ul>
+<p>The proofs cover the source code. <a href="https://github.com/fwmu/rat-sdk#what-is-proven">The full list</a> has links to each one.</p>
+
+<h2>How it’s measured</h2>
+<p>Each push to GitHub builds every vault with platform-tools v1.59 and runs it in LiteSVM.{{MEASURED}} Every vault refused the same {{ATTACKS}} bad calls and kept the right balance through 300 random ones.</p>
+<p>We wrote all of these vaults, and we know our own library best. This is one small program, so others will differ. If you can make one faster, <a href="https://github.com/fwmu/rat-sdk/tree/main/frameworks">send a change</a>.</p>
+<p>The SOL to deploy is worked out from the program’s size. You get most of it back if you close the program.</p>
+
+<h2>Try it</h2>
+<pre><code>use rat_sdk::{parse_listed, refuse, system};
+
+#[no_mangle]
+pub unsafe extern "C" fn entrypoint(input: *mut u8, data: *const u8) -&gt; u64 {
+    // Exactly three accounts, none of them repeated.
+    match parse_listed::&lt;3&gt;(input, data) {
+        Ok(i) =&gt; {
+            let [mut from, mut to, _system] = i.accounts;
+            if !from.is_signer() { return refuse(10); }
+            system::transfer(&amp;mut from, &amp;mut to, 1_000).err().unwrap_or(0)
+        }
+        Err(e) =&gt; e,
+    }
+}</code></pre>
+<p>It isn’t on crates.io yet. <a href="https://github.com/fwmu/rat-sdk">Get it on GitHub</a>.</p>
+</main>
+</body>
+</html>

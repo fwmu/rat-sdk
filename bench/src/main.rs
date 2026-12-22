@@ -1,4 +1,5 @@
 //! Runs both vaults through the same cases in LiteSVM, checks they agree, prints compute units.
+mod frameworks;
 mod tokens;
 use litesvm::LiteSVM;
 use solana_account::Account;
@@ -13,18 +14,24 @@ const RENT: u64 = 2_000_000;
 fn sys() -> AccountMeta { AccountMeta::new_readonly(Pubkey::default(), false) }
 type Out = Result<u64, String>;
 
-struct Env { svm: LiteSVM, id: Pubkey, payer: Keypair, user: Keypair, vault: Keypair }
+/// Where a program must live, how long its vault's data is, and where the balance starts in it.
+#[derive(Clone, Copy)]
+struct Shape { id: Option<Pubkey>, len: usize, balance: usize }
+const PLAIN: Shape = Shape { id: None, len: 40, balance: 32 };
+
+struct Env { svm: LiteSVM, shape: Shape, id: Pubkey, payer: Keypair, user: Keypair, vault: Keypair }
 
 impl Env {
-    fn new(so: &str) -> Env {
+    fn new(so: &str) -> Env { Env::shaped(so, PLAIN) }
+    fn shaped(so: &str, shape: Shape) -> Env {
         let mut svm = LiteSVM::new();
-        let id = Pubkey::new_unique();
+        let id = shape.id.unwrap_or_else(Pubkey::new_unique);
         svm.add_program(id, &std::fs::read(so).expect(so)).unwrap();
         let (payer, user, vault) = (Keypair::new(), Keypair::new(), Keypair::new());
         svm.airdrop(&payer.pubkey(), 1_000_000_000_000).unwrap();
         svm.airdrop(&user.pubkey(), 10_000_000_000).unwrap();
-        let mut e = Env { svm, id, payer, user, vault };
-        e.put_vault(e.id, 40);
+        let mut e = Env { svm, shape, id, payer, user, vault };
+        e.put_vault(e.id, shape.len);
         e
     }
     fn put_vault(&mut self, owner: Pubkey, len: usize) {
@@ -53,13 +60,15 @@ impl Env {
     }
     fn lamports(&self, k: &Keypair) -> u64 { self.svm.get_account(&k.pubkey()).map_or(0, |a| a.lamports) }
     fn recorded(&self) -> u64 {
-        u64::from_le_bytes(self.svm.get_account(&self.vault.pubkey()).unwrap().data[32..40].try_into().unwrap())
+        u64::from_le_bytes(self.svm.get_account(&self.vault.pubkey()).unwrap().data[self.shape.balance..][..8].try_into().unwrap())
     }
 }
 
-fn cases(so: &str) -> Vec<(&'static str, Out)> {
+fn cases(so: &str) -> Vec<(&'static str, Out)> { shaped_cases(so, PLAIN) }
+
+fn shaped_cases(so: &str, shape: Shape) -> Vec<(&'static str, Out)> {
     let mut r = vec![];
-    let mut e = Env::new(so);
+    let mut e = Env::shaped(so, shape);
     r.push(("open", e.call(0, None)));
     r.push(("deposit", e.call(1, Some(5_000_000))));
     r.push(("withdraw", e.call(2, Some(2_000_000))));
@@ -86,7 +95,7 @@ fn cases(so: &str) -> Vec<(&'static str, Out)> {
     fake.owner = Pubkey::new_unique();
     e.svm.set_account(v.pubkey(), fake).unwrap();
     r.push(("x vault owned by another program", e.call(2, Some(1))));
-    for (n, len) in [("x vault too small", 39), ("x vault too big", 41)] {
+    for (n, len) in [("x vault too small", shape.len - 1), ("x vault too big", shape.len + 1)] {
         e.put_vault(e.id, len);
         r.push((n, e.call(0, None)));
     }
@@ -94,8 +103,8 @@ fn cases(so: &str) -> Vec<(&'static str, Out)> {
 }
 
 /// Random calls against a simple model of the vault.
-fn random(so: &str, seed: u64, steps: usize) -> (u64, u64) {
-    let mut e = Env::new(so);
+fn random(so: &str, shape: Shape, seed: u64, steps: usize) -> (u64, u64) {
+    let mut e = Env::shaped(so, shape);
     e.svm.airdrop(&e.user.pubkey(), 100_000_000_000).unwrap();
     e.call(0, None).unwrap();
     let (mut x, mut model, mut ok, mut refused) = (seed, 0u64, 0, 0);
@@ -142,10 +151,11 @@ fn main() {
             e.send(vec![mu, mv, sys(), AccountMeta::new_readonly(Pubkey::new_unique(), false)], d, &[&u]));
     }
     std::thread::scope(|s| for so in sos { s.spawn(move || {
-        let (ok, no) = random(so, 0x9e3779b97f4a7c15, 1500);
+        let (ok, no) = random(so, PLAIN, 0x9e3779b97f4a7c15, 1500);
         println!("{}: 1500 random calls match the model ({ok} accepted, {no} refused)", so.trim_start_matches("../"));
     }); });
     tokens::run("../vault-token/target/deploy/vault_token.so");
+    frameworks::run();
     println!("{differ} unexpected differences");
     std::process::exit((differ > 0) as i32);
 }

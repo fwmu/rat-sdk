@@ -1,0 +1,58 @@
+"""Builds the website from the benchmark's results: python3 site/build.py bench/results.json"""
+import html, json, os, shutil, sys
+from pathlib import Path
+
+here = Path(__file__).parent
+rows = json.loads(Path(sys.argv[1]).read_text())
+commit = os.environ.get("GITHUB_SHA", "")
+REPO = "https://github.com/fwmu/rat-sdk"
+LOGO = {"rat-sdk": "logo.svg", "Pinocchio, r2": "logos/pinocchio.png"}
+LINK = {
+    "rat-sdk": REPO,
+    "Pinocchio": "https://github.com/anza-xyz/pinocchio",
+    "Pinocchio, r2": "https://github.com/anza-xyz/pinocchio",
+    "Quasar": "https://github.com/blueshift-gg/quasar",
+    "Steel": "https://github.com/regolith-labs/steel",
+    "solana-program": "https://github.com/anza-xyz/solana-sdk",
+    "Anchor": "https://github.com/otter-sec/anchor",
+}
+columns = ["open", "deposit", "withdraw", "bytes", "lamports"]
+best = {c: min(r[c] for r in rows) for c in columns}
+rows.sort(key=lambda r: r["open"] + r["deposit"] + r["withdraw"])
+
+def name(r):
+    n = html.escape(r["name"])
+    logo = LOGO.get(r["name"], f"logos/{r['name'].lower()}.png")
+    return f'<th scope="row"><img src="{logo}" alt="" width="24" height="24"><span><a href="{LINK[r["name"]]}">{n}</a> <small>{html.escape(r["version"])}</small></span></th>'
+
+def number(r, c):
+    text = f"{r[c] / 1e9:.4f}" if c == "lamports" else f"{r[c]:,}"
+    return f'<td class="best">{text}</td>' if r[c] == best[c] else f"<td>{text}</td>"
+
+def table(head, body):
+    head = "".join(f'<th scope="col">{h}</th>' for h in head)
+    return f'<div class="wide"><table><thead><tr>{head}</tr></thead><tbody>{"".join(f"<tr>{b}</tr>" for b in body)}</tbody></table></div>'
+
+results = table(
+    ["", "Open", "Deposit", "Withdraw", "Bytes", "SOL to deploy"],
+    [name(r) + "".join(number(r, c) for c in columns) for r in rows],
+)
+word = lambda yes: '<td class="best">refused</td>' if yes else "<td>accepted</td>"
+strict = table(
+    ["", "Extra account", "Repeated account"],
+    [name(r) + word(r["refuses_extra"]) + word(r["refuses_repeated"]) for r in rows],
+)
+attacks = min(r["attacks_refused"] for r in rows)
+measured = f' Measured at commit <a href="{REPO}/commit/{commit}">{commit[:7]}</a>.' if commit else ""
+
+page = (here / "page.html").read_text()
+for key, value in {"RESULTS": results, "STRICT": strict, "ATTACKS": str(attacks), "MEASURED": measured}.items():
+    page = page.replace("{{" + key + "}}", value)
+assert "{{" not in page
+
+out = here / "out"
+shutil.rmtree(out, ignore_errors=True)
+shutil.copytree(here / "logos", out / "logos")
+for logo in ("logo.svg", "logo.png"):
+    shutil.copy(here.parent / "assets" / logo, out / logo)
+(out / "index.html").write_text(page)

@@ -2,3 +2,5 @@ target/
 .rattle/
 bazel-*
 sdk/Cargo.lock
+bench/results.json
+site/out/
