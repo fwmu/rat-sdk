@@ -1,5 +1,4 @@
-//! Zero-copy Solana accounts. Not proven yet: its contracts are only comments
-//! until Rattle checks this crate.
+//! Zero-copy Solana accounts. `walk` is proven in Rattle, and the README lists what is not.
 #![no_std]
 
 pub mod cpi;

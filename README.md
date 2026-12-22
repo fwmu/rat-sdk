@@ -2,53 +2,74 @@
 
 # rat-sdk
 
-A small, zero-copy library for writing Solana programs, designed so that its unsafe code can be proven in [Rattle](https://github.com/anthropics/rattle).
+A small, zero-copy library for writing Solana programs in Rust, with its riskiest arithmetic proven in [Rattle](https://github.com/anthropics/rattle).
 
-> **Status: the example vault's money rules are proven. The library's unsafe code is not.** It is experimental and unaudited, so don't use it with real funds.
+> **Experimental and unaudited. Don't use it with real funds.** Some of it is proven and some is only tested. [The list is below](#what-is-proven).
 
-## What is proven
+```rust
+use rat_sdk::{parse, system};
 
-Rattle checks [these contracts](proofs/rules/src/lib.rt) for every `u64` balance and amount, on each push.
+#[no_mangle]
+pub unsafe extern "C" fn entrypoint(input: *mut u8) -> u64 {
+    // Exactly three accounts, none of them repeated.
+    match parse::<3>(input) {
+        Ok(i) => {
+            let [mut from, mut to, _system] = i.accounts;
+            if !from.is_signer() { return 10; }
+            system::transfer(&mut from, &mut to, 1_000).err().unwrap_or(0)
+        }
+        Err(e) => e,
+    }
+}
+```
 
-- **Withdraw**: it is allowed only if the amount is at most the balance, and the new balance is exactly the old one minus the amount.
-- **Deposit**: the new balance is exactly the sum, and it is refused only if that overflows.
+| Module | What it does |
+|---|---|
+| `parse` | Reads the accounts, instruction data and program ID without copying them |
+| `system` | Transfers lamports and creates accounts |
+| `token` | Transfers SPL tokens. Token-2022 isn't supported. |
+| `pda` | Derives program addresses |
+| `cpi` | Calls any program, with signer seeds |
 
-CI also breaks the withdraw rule on purpose and checks that Rattle rejects it. `proofs/same.py` checks that the proven functions and the ones in the vault have the same code.
-
-## What is not
-
-- **The account reader and the call into the System program**, which hold the unsafe code. The reader is tested with random inputs and under Miri. Proving it is next.
-- **The rest of the vault**: its signer and owner checks, and that it uses the rules correctly. These are only tested.
-- **The Solana bytecode.** The vault is compiled by Solana's Rust compiler, which no proof here covers.
-
-CI uses an unofficial prebuilt Rattle compiler, pinned by its hash.
+It isn't on crates.io. To try it, copy [`vault-rat`](vault-rat) or [`vault-token`](vault-token) and change its path to `sdk`.
 
 ## Compute units
 
-The same vault, written with rat-sdk and with Pinocchio 0.9.3, run in LiteSVM. Lower is better.
+The same SOL vault, written with rat-sdk and with Pinocchio 0.9.3, run in LiteSVM. Lower is better.
 
 | | rat-sdk | Pinocchio |
 |---|---:|---:|
-| Open | 103 | 103 |
-| Deposit | 1,324 | 1,452 |
-| Withdraw | 101 | 99 |
+| Open | 107 | 103 |
+| Deposit | 1,352 | 1,452 |
+| Withdraw | 103 | 99 |
 
-This is one small program. `parse` also refuses repeated or extra accounts.
+This is one small program, so expect other programs to differ.
+
+## What is proven
+
+Rattle checks these on each push.
+
+- **[Finding the accounts](proofs/walk/src/lib.rt)**: for any number of accounts, every read that finds them stays inside the input, each account is found at its right place, and an input with a repeated account is refused. This assumes that the runtime lays out its input [as described here](proofs/walk/specs/Lib.antt).
+- **[The vaults' money rules](proofs/rules/src/lib.rt)**: a withdrawal is allowed only up to the balance, and the balance after a deposit or a withdrawal is exact.
+
+CI also breaks this code on purpose in three ways and checks that Rattle refuses each one.
+
+## What is trusted or only tested
+
+- **Two one-line reads**, `byte` and `word` in [`walk.rs`](sdk/src/walk.rs). The proof uses safe versions of them. [`same.py`](proofs/same.py) checks that everything else in the proven functions is the same code that ships.
+- **The rest of the unsafe code**: turning those places into accounts, reading the instruction data and program ID after them, account fields, and calls into other programs. The reader is tested with random inputs and under Miri. The calls are tested in LiteSVM.
+- **The vaults' other checks**, such as who signed and who owns what. These are tested against attacks in [`bench`](bench/src).
+- **The Solana bytecode.** Solana's Rust compiler builds the programs, and no proof here covers it.
+- **The Rattle compiler in CI** is an unofficial prebuilt one, pinned by its hash.
 
 ## Run it
 
 You need Rust and the Solana CLI.
 
 ```sh
-(cd vault-rat && cargo build-sbf)
-(cd vault-pinocchio && cargo build-sbf)
+for v in vault-rat vault-pinocchio vault-token; do (cd $v && cargo build-sbf); done
 (cd bench && cargo run)
+(cd sdk && cargo test)
 ```
 
-| Folder | Contents |
-|---|---|
-| `sdk/` | The library |
-| `rules.rs` | The vault's money rules, shared by both programs |
-| `vault-rat/`, `vault-pinocchio/` | The same vault on each library |
-| `proofs/` | The rules with their contracts, in Rattle |
-| `bench/` | Tests both vaults and compares their compute units |
+The proofs need x86-64 Linux with 16 GB of memory. [The workflow](.github/workflows/check.yml) has the steps.

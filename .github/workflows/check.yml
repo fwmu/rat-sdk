@@ -61,12 +61,19 @@ jobs:
           mkdir .rattle && tar --zstd -xf /tmp/rattle.tar.zst -C .rattle && ls .rattle/rattle/rattle/build
       - name: Prove the rules
         run: cd proofs && bazel build --disk_cache ~/bazel-disk --color=no --curses=no --show_progress_rate_limit=30 //rules //walk
-      - name: Broken rules must not prove
+      - name: Broken code must not prove
         run: |
-          cd proofs && cp -r rules broken
-          sed -i 's/"rules"/"broken"/' broken/BUILD.bazel
-          sed -i 's/Some(balance - amount)/Some(balance)/' broken/src/lib.rt
-          ! cmp -s rules/src/lib.rt broken/src/lib.rt
-          if bazel build --disk_cache ~/bazel-disk --color=no --curses=no //broken > /tmp/broken.log 2>&1; then echo "it proved!"; exit 1; fi
-          tail -60 /tmp/broken.log
-          grep -q after_withdraw /tmp/broken.log
+          cd proofs
+          broken() { # crate, function that must be refused, sed edit
+            rm -rf broken && cp -r $1 broken
+            sed -i "s/\"$1\"/\"broken\"/" broken/BUILD.bazel
+            find broken -name '*.antt' -exec sed -i "s/Rattle\.$1\./Rattle.broken./" {} +
+            sed -i "$3" broken/src/lib.rt
+            ! cmp -s $1/src/lib.rt broken/src/lib.rt || { echo "the edit did nothing"; exit 1; }
+            if bazel build --disk_cache ~/bazel-disk --color=no --curses=no //broken > /tmp/broken.log 2>&1; then echo "it proved!"; exit 1; fi
+            grep -E '^error|goal ' /tmp/broken.log
+            grep -q "^error: .$2. has goals" /tmp/broken.log
+          }
+          broken rules after_withdraw 's/Some(balance - amount)/Some(balance)/'
+          broken walk next 's/at + 10336/at + 10328/'
+          broken walk walk 's/return None;//'
