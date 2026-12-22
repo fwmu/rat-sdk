@@ -16,14 +16,14 @@ before_or_last j i less = omega
 
 -- One more account that isn't a duplicate.
 still_clean : (input : List ℕ) (i : ℕ) → Clean input i → byte input (start input i) ≡ 255 → Clean input (suc i)
-still_clean input i clean last j less = elim before_or_last j i less [
+still_clean input i clean last j less = elim (before_or_last j i less) [
     inl earlier ↦ clean j earlier
   | inr same ↦ ap (λ k. byte input (start input k)) same ∙ last ]
 
 -- Writing one start keeps the ones before it.
 still_starts : (input found : List ℕ) (i at : ℕ) → i < length found → at ≡ start input i
   → Starts found input i → Starts (set found i at) input (suc i)
-still_starts input found i at inside here starts j less = elim before_or_last j i less [
+still_starts input found i at inside here starts j less = elim (before_or_last j i less) [
     inl earlier ↦ get_or-set-ne found i j at 0 (λ same. omega) ∙ starts j earlier
   | inr same ↦ ap (λ k. get_or (set found i at) k 0) same ∙ get_or-set_same found i at 0 inside ∙ here
       ∙ ap (start input) (sym same) ]
