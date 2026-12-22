@@ -40,7 +40,7 @@ pub unsafe extern "C" fn entrypoint(input: *mut u8, data: *const u8) -> u64 {
 | `pda` | Derives program addresses |
 | `cpi` | Calls any program, with signer seeds |
 
-It isn't on crates.io. To try it, copy [`vault-rat`](vault-rat) or [`vault-token`](vault-token) and change its paths to `sdk` and `rat-build`.
+It's on [crates.io](https://crates.io/crates/rat-sdk). To start a program, copy [`starter/template`](starter/template), rename `gitignore` to `.gitignore`, and run `cargo build-sbf --tools-version v1.59`.
 
 ## How it's built
 

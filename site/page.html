@@ -114,7 +114,9 @@ pub unsafe extern "C" fn entrypoint(input: *mut u8, data: *const u8) -&gt; u64 {
         Err(e) =&gt; e,
     }
 }</code></pre>
-<p>It isn’t on crates.io yet. <a href="https://github.com/fwmu/rat-sdk">Get it on GitHub</a>.</p>
+<p>It’s on crates.io as <a href="https://crates.io/crates/rat-sdk">rat-sdk</a>. To start a program, copy the <a href="https://github.com/fwmu/rat-sdk/tree/main/starter/template">starter</a>, or add it to a program that has the same build files:</p>
+<pre><code>cargo add rat-sdk
+cargo add --build rat-build</code></pre>
 </main>
 </body>
 </html>
