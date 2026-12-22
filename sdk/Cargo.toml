@@ -1,0 +1,6 @@
+[package]
+name = "rat-sdk"
+version = "0.0.1"
+edition = "2021"
+[lints.rust]
+unexpected_cfgs = "allow"

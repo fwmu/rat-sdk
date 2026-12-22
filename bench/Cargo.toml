@@ -1,0 +1,18 @@
+[package]
+name = "bench"
+version = "0.0.1"
+edition = "2021"
+[workspace]
+[profile.dev]
+debug = 0
+[profile.dev.package."*"]
+opt-level = 1
+[dependencies]
+litesvm = "0.8"
+solana-account = "3"
+solana-instruction = "3"
+solana-keypair = "3"
+solana-message = "3"
+solana-pubkey = "3"
+solana-signer = "3"
+solana-transaction = "3"
