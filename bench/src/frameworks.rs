@@ -29,6 +29,7 @@ fn one(name: &str, version: &str, so: &str, shape: Shape) -> String {
     random(so, shape, 0x9e3779b97f4a7c15, 300);
     let mut e = Env::shaped(so, shape);
     e.call(0, None).unwrap();
+    e.call(1, Some(1_000)).unwrap();
     let (u, v) = (e.user.insecure_clone(), e.vault.insecure_clone());
     let extra = vec![AccountMeta::new(u.pubkey(), true), AccountMeta::new(v.pubkey(), false), sys(), AccountMeta::new_readonly(Pubkey::new_unique(), false)];
     let d = [&[1u8][..], &5u64.to_le_bytes()].concat();

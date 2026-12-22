@@ -32,6 +32,7 @@ jobs:
           done
           wait $bench
       - run: cd bench && cargo +1.99.1 run --locked
+      - run: $(ls -d ~/.cache/solana/v1.59/platform-tools/llvm/bin)/llvm-objdump -d --no-show-raw-insn vault-rat/target/deploy/vault_rat.so
       - uses: actions/upload-artifact@v4
         with:
           name: results

@@ -3,19 +3,17 @@
 use crate::rules::{is_empty, ALREADY_SET, BAD_DATA, NOT_OURS, NOT_SIGNED, WRONG_OWNER};
 use rat_sdk::{refuse, same};
 
-/// Whether the first 32 bytes are the same. In the proof this is a loop.
+/// Whether the first 32 bytes are the same. Both must have that many, which Rattle checks
+/// wherever this is called below. In the proof this is a loop.
 #[inline(always)]
 fn equal(a: &[u8], b: &[u8]) -> bool {
-    match (a.first_chunk(), b.first_chunk()) {
-        (Some(a), Some(b)) => same(a, b),
-        _ => false,
-    }
+    unsafe { same(&*a.as_ptr().cast(), &*b.as_ptr().cast()) }
 }
 
-/// Whether the first 40 bytes are zero. In the proof this is a loop.
+/// Whether the first 40 bytes are zero. It must have that many, as above.
 #[inline(always)]
 fn zero(a: &[u8]) -> bool {
-    a.first_chunk().is_some_and(is_empty)
+    unsafe { is_empty(&*a.as_ptr().cast()) }
 }
 
 /// To do anything: the user signed, and `program` holds the vault.
