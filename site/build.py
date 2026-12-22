@@ -38,8 +38,8 @@ def number(r, c):
 def dollars(r):
     if "lamports" not in r:
         return "<td>–</td>"
-    text = f"${r['lamports'] / 1e9 * price:,.2f}"
-    return f'<td class="best">{text}</td>' if r["lamports"] == best["lamports"] else f"<td>{text}</td>"
+    text, lowest = (f"${n / 1e9 * price:,.2f}" for n in (r["lamports"], best["lamports"]))
+    return f'<td class="best">{text}</td>' if text == lowest else f"<td>{text}</td>"
 
 def table(head, body):
     head = "".join(f'<th scope="col">{h}</th>' for h in head)
