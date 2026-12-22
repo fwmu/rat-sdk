@@ -1,5 +1,5 @@
-//! Zero-copy Solana accounts. NOT PROVEN YET: contracts are written as comments
-//! until the crate is checked by Rattle.
+//! Zero-copy Solana accounts. Not proven yet: its contracts are only comments
+//! until Rattle checks this crate.
 #![no_std]
 
 pub mod input;

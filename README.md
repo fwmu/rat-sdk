@@ -2,15 +2,24 @@
 
 A small, zero-copy library for writing Solana programs, designed so that its unsafe code can be proven in [Rattle](https://github.com/anthropics/rattle).
 
-> **Status: nothing is proven yet.** This is plain Rust today. It is experimental and unaudited, so don't use it with real funds.
+> **Status: the example vault's money rules are proven. The library's unsafe code is not.** It is experimental and unaudited, so don't use it with real funds.
 
-## The plan
+## What is proven
 
-1. Prove the vault's rule in Rattle: you can never withdraw more than your balance.
-2. Prove the account reader, which holds most of the unsafe code.
-3. Compile the same logic for Solana with the normal tools.
+Rattle checks [these contracts](proofs/rules/src/lib.rt) for every `u64` balance and amount, on each push.
 
-The proofs would cover the source, not the final Solana bytecode.
+- **Withdraw**: it is allowed only if the amount is at most the balance, and the new balance is exactly the old one minus the amount.
+- **Deposit**: the new balance is exactly the sum, and it is refused only if that overflows.
+
+CI also breaks the withdraw rule on purpose and checks that Rattle rejects it. `proofs/same.py` checks that the proven functions and the ones in the vault have the same code.
+
+## What is not
+
+- **The account reader and the call into the System program**, which hold the unsafe code. The reader is tested with random inputs and under Miri. Proving it is next.
+- **The rest of the vault**: its signer and owner checks, and that it uses the rules correctly. These are only tested.
+- **The Solana bytecode.** The vault is compiled by Solana's Rust compiler, which no proof here covers.
+
+CI uses an unofficial prebuilt Rattle compiler, pinned by its hash.
 
 ## Compute units
 
@@ -39,4 +48,5 @@ You need Rust and the Solana CLI.
 | `sdk/` | The library |
 | `rules.rs` | The vault's money rules, shared by both programs |
 | `vault-rat/`, `vault-pinocchio/` | The same vault on each library |
+| `proofs/` | The rules with their contracts, in Rattle |
 | `bench/` | Tests both vaults and compares their compute units |
