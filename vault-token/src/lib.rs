@@ -1,0 +1,77 @@
+//! A vault for SPL tokens. Each user has their own token account, which only this program can move.
+//!
+//! accounts: [user, state, user's tokens, vault's tokens, token program, system program]
+//! data: tag, then 0 = open: bump, lamports for rent. 1 = deposit, 2 = withdraw: amount.
+//!
+//! `state` is the address for ["vault", user, vault's tokens, bump], and holds the user, balance and bump.
+#![cfg_attr(target_os = "solana", no_std)]
+#[path = "../../rules.rs"]
+#[allow(dead_code)]
+mod rules;
+use rat_sdk::{parse, pda, system, token, Account, Address};
+use rules::*;
+
+#[cfg(target_os = "solana")]
+#[panic_handler]
+fn panic(_: &core::panic::PanicInfo) -> ! {
+    extern "C" { fn abort() -> !; }
+    unsafe { abort() }
+}
+
+const SPACE: usize = STATE + 1;
+
+#[no_mangle]
+pub unsafe extern "C" fn entrypoint(input: *mut u8) -> u64 {
+    match parse::<6>(input).and_then(|i| run(i.accounts, i.data, i.program)) {
+        Ok(()) => 0,
+        Err(e) => e,
+    }
+}
+
+fn amount(data: &[u8]) -> Result<u64, u64> {
+    Ok(u64::from_le_bytes(data.try_into().map_err(|_| BAD_DATA)?))
+}
+
+fn run(accounts: [Account; 6], data: &[u8], program: &Address) -> Result<(), u64> {
+    let [mut user, mut state, mut from, mut held, _token, _system] = accounts;
+    if !user.is_signer() { return Err(NOT_SIGNED); }
+    let (user_key, held_key) = (*user.key(), *held.key());
+    let (&tag, rest) = data.split_first().ok_or(BAD_DATA)?;
+
+    if tag == 0 {
+        let (&bump, rest) = rest.split_first().ok_or(BAD_DATA)?;
+        let rent = amount(rest)?;
+        let seeds: [&[u8]; 4] = [b"vault", &user_key, &held_key, &[bump]];
+        // Only the state's address may ever move the vault's tokens.
+        if token::authority(&held) != Some(state.key()) { return Err(NOT_OURS); }
+        // The System program refuses if the seeds don't give `state`, or if it exists.
+        system::create_account(&mut user, &mut state, rent, SPACE as u64, program, &seeds)?;
+        let s = state.data_mut();
+        if s.len() != SPACE { return Err(BAD_DATA); }
+        s[..32].copy_from_slice(&user_key);
+        s[40] = bump;
+        return Ok(());
+    }
+
+    let amount = amount(rest)?;
+    if state.owner() != program { return Err(NOT_OURS); }
+    let s: &mut [u8; SPACE] = state.data_mut().try_into().map_err(|_| BAD_DATA)?;
+    if s[..32] != user_key { return Err(WRONG_OWNER); }
+    let bump = [s[40]];
+    let seeds: [&[u8]; 4] = [b"vault", &user_key, &held_key, &bump];
+    // Ties this state to this token account.
+    let expected = pda::derive(&seeds, program)?;
+    let old: [u8; STATE] = core::array::from_fn(|i| s[i]);
+    let new = match tag {
+        1 => after_deposit(balance(&old), amount),
+        2 => after_withdraw(balance(&old), amount),
+        _ => return Err(BAD_DATA),
+    };
+    s[32..40].copy_from_slice(&new.ok_or(TOO_MUCH)?.to_le_bytes());
+    if &expected != state.key() { return Err(NOT_OURS); }
+    if tag == 1 {
+        token::transfer(&mut from, &mut held, &mut user, amount, &[])
+    } else {
+        token::transfer(&mut held, &mut from, &mut state, amount, &[&seeds])
+    }
+}

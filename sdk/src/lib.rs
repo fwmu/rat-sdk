@@ -2,8 +2,11 @@
 //! until Rattle checks this crate.
 #![no_std]
 
+pub mod cpi;
 pub mod input;
+pub mod pda;
 pub mod system;
+pub mod token;
 mod walk;
 
 pub use input::{parse, Account, Input};

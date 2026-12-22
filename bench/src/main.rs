@@ -1,4 +1,5 @@
 //! Runs both vaults through the same cases in LiteSVM, checks they agree, prints compute units.
+mod tokens;
 use litesvm::LiteSVM;
 use solana_account::Account;
 use solana_instruction::{AccountMeta, Instruction};
@@ -143,6 +144,7 @@ fn main() {
         let (ok, no) = random(so, 0x9e3779b97f4a7c15, 1500);
         println!("{}: 1500 random calls match the model ({ok} accepted, {no} refused)", so.rsplit('/').next().unwrap());
     }); });
+    tokens::run("../vault-token/target/deploy/vault_token.so");
     println!("{differ} unexpected differences");
     std::process::exit((differ > 0) as i32);
 }

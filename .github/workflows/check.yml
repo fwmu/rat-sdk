@@ -22,6 +22,7 @@ jobs:
           echo "$HOME/.local/share/solana/install/active_release/bin" >> "$GITHUB_PATH"
       - run: cd vault-rat && cargo build-sbf
       - run: cd vault-pinocchio && cargo build-sbf
+      - run: cd vault-token && cargo build-sbf
       - run: cd bench && cargo run --locked
   parser:
     runs-on: ubuntu-24.04
