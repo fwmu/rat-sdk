@@ -7,8 +7,8 @@ from Prim.Native.Nat use ◌-◌, ◌≤◌
 from native.List use length
 from std.Path use ◌≡◌
 
-abbrev pub walk {𝓁} : walk-given {𝓁, _}
-walk = record {
+abbrev pub walk {𝓁} : (generics : _) → walk-given {𝓁, _} generics
+walk _ = record {
   loop-i = λ now. (now.i ≤ now.N) × (now.at ≡ start now.input.now now.i) × (length now.found ≡ now.N)
     × Clean now.input.now now.i
     × Starts now.found now.input.now now.i;
