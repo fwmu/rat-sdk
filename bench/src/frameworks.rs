@@ -48,12 +48,38 @@ fn one(name: &str, version: &str, so: &str, shape: Shape) -> String {
     )
 }
 
+/// Rootbit has no way to pay lamports out of an account, so it can't withdraw. Its open and
+/// deposit are a program each, which saves it from having to tell them apart.
+fn rootbit() -> Option<String> {
+    let so = |call| format!("../frameworks/rootbit/{call}.so");
+    if !std::path::Path::new(&so("open")).exists() {
+        assert!(std::env::var("CI").is_err(), "Rootbit isn't built");
+        return None;
+    }
+    let mut e = Env::new(&so("open"));
+    let open = e.call(0, None).expect("Rootbit: open");
+    let opened = e.svm.get_account(&e.vault.pubkey()).unwrap().data;
+    assert_eq!(opened, [e.user.pubkey().as_ref(), &[0; 8]].concat());
+    assert!(e.call(0, None).is_err(), "Rootbit opened twice");
+    let mut e = Env::new(&so("deposit"));
+    let state = [e.user.pubkey().as_ref(), &[0; 8]].concat();
+    let a = Account { lamports: RENT, data: state, owner: e.id, executable: false, rent_epoch: u64::MAX };
+    e.svm.set_account(e.vault.pubkey(), a).unwrap();
+    let deposit = e.call(1, Some(5_000_000)).expect("Rootbit: deposit");
+    assert_eq!((e.recorded(), e.lamports(&e.vault)), (5_000_000, RENT + 5_000_000));
+    assert!(e.call(1, Some(u64::MAX)).is_err(), "Rootbit accepted too much");
+    let size = |call| std::fs::metadata(so(call)).unwrap().len();
+    println!("{:<16} {open:>7} {deposit:>8} {:>9} open is {} bytes and deposit {}", "Rootbit", "-", size("open"), size("deposit"));
+    Some(format!(r#"{{"name":"Rootbit","version":"3.5","open":{open},"deposit":{deposit}}}"#))
+}
+
 pub fn run() {
     println!("\n{:<16} {:>7} {:>8} {:>9}", "", "open", "deposit", "withdraw");
-    let rows: Vec<_> = all().into_iter().filter(|(name, _, so, _)| {
+    let mut rows: Vec<_> = all().into_iter().filter(|(name, _, so, _)| {
         let built = std::path::Path::new(so).exists();
         assert!(built || std::env::var("CI").is_err(), "{name} isn't built");
         built
     }).map(|(n, v, so, s)| one(n, v, so, s)).collect();
+    rows.extend(rootbit());
     std::fs::write("results.json", format!("[\n{}\n]\n", rows.join(",\n"))).unwrap();
 }

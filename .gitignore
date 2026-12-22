@@ -4,3 +4,4 @@ bazel-*
 sdk/Cargo.lock
 bench/results.json
 site/out/
+frameworks/rootbit/*.so

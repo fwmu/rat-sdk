@@ -4,6 +4,7 @@ from pathlib import Path
 
 here = Path(__file__).parent
 rows = json.loads(Path(sys.argv[1]).read_text())
+whole = [r for r in rows if "withdraw" in r]  # Rootbit can't withdraw, so it has no total
 commit = os.environ.get("GITHUB_SHA", "")
 REPO = "https://github.com/fwmu/rat-sdk"
 LOGO = {"rat-sdk": "logo.svg", "Pinocchio, r2": "logos/pinocchio.png"}
@@ -14,11 +15,13 @@ LINK = {
     "Quasar": "https://github.com/blueshift-gg/quasar",
     "Steel": "https://github.com/regolith-labs/steel",
     "solana-program": "https://github.com/anza-xyz/solana-sdk",
+    "Rootbit": "https://github.com/SrMessiSOL/rootbit",
     "Anchor": "https://github.com/otter-sec/anchor",
 }
 columns = ["open", "deposit", "withdraw", "bytes", "lamports"]
-best = {c: min(r[c] for r in rows) for c in columns}
-rows.sort(key=lambda r: r["open"] + r["deposit"] + r["withdraw"])
+best = {c: min(r[c] for r in rows if c in r) for c in columns}
+rows.sort(key=lambda r: r["open"] + r["deposit"])
+whole.sort(key=rows.index)
 
 def name(r):
     n = html.escape(r["name"])
@@ -26,6 +29,8 @@ def name(r):
     return f'<th scope="row"><img src="{logo}" alt="" width="24" height="24"><span><a href="{LINK[r["name"]]}">{n}</a> <small>{html.escape(r["version"])}</small></span></th>'
 
 def number(r, c):
+    if c not in r:
+        return "<td>–</td>"
     text = f"{r[c] / 1e9:.4f}" if c == "lamports" else f"{r[c]:,}"
     return f'<td class="best">{text}</td>' if r[c] == best[c] else f"<td>{text}</td>"
 
@@ -40,9 +45,9 @@ results = table(
 word = lambda yes: '<td class="best">refused</td>' if yes else "<td>accepted</td>"
 strict = table(
     ["", "Extra account", "Repeated account"],
-    [name(r) + word(r["refuses_extra"]) + word(r["refuses_repeated"]) for r in rows],
+    [name(r) + word(r["refuses_extra"]) + word(r["refuses_repeated"]) for r in whole],
 )
-attacks = min(r["attacks_refused"] for r in rows)
+attacks = min(r["attacks_refused"] for r in whole)
 measured = f' Measured at commit <a href="{REPO}/commit/{commit}">{commit[:7]}</a>.' if commit else ""
 
 page = (here / "page.html").read_text()

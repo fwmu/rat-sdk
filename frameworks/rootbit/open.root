@@ -1,0 +1,9 @@
+program open
+input tag:u8
+account user signer
+account vault signer mut owned who:pubkey balance:u64
+callee system "11111111111111111111111111111111"
+require vault.who == system.key
+require vault.balance == 0
+vault.who = user.key
+accept

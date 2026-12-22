@@ -30,9 +30,13 @@ jobs:
           for f in native anchor steel quasar; do
             (cd frameworks/$f && cargo build-sbf --tools-version v1.59 -- --locked)
           done
+          git clone -q https://github.com/SrMessiSOL/rootbit /tmp/rootbit
+          git -C /tmp/rootbit checkout -q ec5fd4d
+          for f in open deposit; do
+            python3 /tmp/rootbit/rootbit.py --compact-errors frameworks/rootbit/$f.root -o frameworks/rootbit/$f.so
+          done
           wait $bench
       - run: cd bench && cargo +1.99.1 run --locked
-      - run: $(ls -d ~/.cache/solana/v1.59/platform-tools/llvm/bin)/llvm-objdump -d --no-show-raw-insn vault-rat/target/deploy/vault_rat.so
       - uses: actions/upload-artifact@v4
         with:
           name: results

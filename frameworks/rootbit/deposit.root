@@ -1,0 +1,9 @@
+program deposit
+input tag:u8 amount:u64
+account user signer mut
+account vault mut owned who:pubkey balance:u64
+callee system "11111111111111111111111111111111"
+require vault.who == user.key
+vault.balance = vault.balance + amount
+invoke(system, [write_sign(user), write(vault)], [u8(2), u8(0), u8(0), u8(0), u64(amount)])
+accept
