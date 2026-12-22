@@ -69,7 +69,7 @@ jobs:
       - name: Broken code must not prove
         run: |
           cd proofs
-          broken() { # crate, function that must be refused, sed edit
+          broken() { # crate, function that must be refused, sed edit, the error if not the usual one
             rm -rf broken && cp -r $1 broken
             sed -i "s/\"$1\"/\"broken\"/" broken/BUILD.bazel
             find broken -name '*.antt' -exec sed -i "s/Rattle\.$1\./Rattle.broken./" {} +
@@ -77,9 +77,10 @@ jobs:
             ! cmp -s $1/src/lib.rt broken/src/lib.rt || { echo "the edit did nothing"; exit 1; }
             if bazel build --disk_cache ~/bazel-disk --color=no --curses=no //broken > /tmp/broken.log 2>&1; then echo "it proved!"; exit 1; fi
             grep -E '^error|goal ' /tmp/broken.log
-            grep -q "^error: .$2. has goals" /tmp/broken.log
+            grep -q "^error: ${4:-.$2. has goals}" /tmp/broken.log
           }
           broken rules after_withdraw 's/Some(balance - amount)/Some(balance)/'
           broken walk next 's/at + 10336/at + 10328/'
           broken walk walk '0,/return None;/s///'
-          broken walk listed 's/at <= last/at < last/'
+          # The counterexample is an address equal to the one before it.
+          broken walk listed 's/at <= last/at < last/' '.*the goal fails, at .known.loop-i.last. = 0, .known.word-at.result. = 0'
