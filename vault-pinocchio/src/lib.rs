@@ -42,7 +42,7 @@ fn run(program: &Address, accounts: &mut [AccountView], data: &[u8]) -> ProgramR
             let b = after_withdraw(balance(s), amount).ok_or(e(TOO_MUCH))?;
             s[32..].copy_from_slice(&b.to_le_bytes());
             let left = vault.lamports().checked_sub(amount).ok_or(e(TOO_MUCH))?;
-            let gained = user.lamports().checked_add(amount).ok_or(e(TOO_MUCH))?;
+            let gained = after_deposit(user.lamports(), amount).ok_or(e(TOO_MUCH))?;
             vault.set_lamports(left);
             user.set_lamports(gained);
             Ok(())

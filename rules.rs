@@ -4,7 +4,7 @@ pub const STATE: usize = 40; // owner: 32 bytes, balance: u64
 /// ensures: Some(b) <=> balance + amount fits, and b = balance + amount
 #[inline(always)]
 pub fn after_deposit(balance: u64, amount: u64) -> Option<u64> {
-    balance.checked_add(amount)
+    if amount <= u64::MAX - balance { Some(balance + amount) } else { None }
 }
 
 /// ensures: Some(b) <=> amount <= balance, and b + amount = balance

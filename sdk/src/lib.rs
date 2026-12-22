@@ -16,7 +16,9 @@ pub type Address = [u8; 32];
 /// its check, which costs an instruction even when nothing is wrong.
 #[inline(always)]
 pub fn refuse(code: u64) -> u64 {
-    core::hint::black_box(code)
+    // It compiles to nothing, but keeps the failing path apart from the other one.
+    core::sync::atomic::compiler_fence(core::sync::atomic::Ordering::SeqCst);
+    code
 }
 
 /// `a == b`, eight bytes at a time. It takes fewer instructions than `==`.

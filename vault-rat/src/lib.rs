@@ -54,7 +54,7 @@ fn run(mut user: Account, mut vault: Account, data: &[u8], program: &Address) ->
             let b = after_withdraw(balance(s), amount).ok_or_else(|| refuse(TOO_MUCH))?;
             s[32..].copy_from_slice(&b.to_le_bytes());
             let left = vault.lamports().checked_sub(amount).ok_or_else(|| refuse(TOO_MUCH))?;
-            let gained = user.lamports().checked_add(amount).ok_or_else(|| refuse(TOO_MUCH))?;
+            let gained = after_deposit(user.lamports(), amount).ok_or_else(|| refuse(TOO_MUCH))?;
             vault.set_lamports(left);
             user.set_lamports(gained);
             Ok(())

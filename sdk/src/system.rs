@@ -1,4 +1,6 @@
 //! The System program.
+use core::mem::MaybeUninit;
+
 use crate::{cpi::invoke_two, Account, Address};
 
 pub const SYSTEM: Address = [0; 32];
@@ -6,9 +8,15 @@ pub const SYSTEM: Address = [0; 32];
 /// Moves lamports out of `from`, which signs.
 #[inline(always)]
 pub fn transfer(from: &mut Account, to: &mut Account, lamports: u64) -> Result<(), u64> {
-    // Aligned, so that it takes two writes: 4 unused bytes, the tag, then the amount.
-    let words = [2u64.to_le() << 32, lamports.to_le()];
-    let data = unsafe { core::slice::from_raw_parts((words.as_ptr() as *const u8).add(4), 12) };
+    // The data is `tag` and `lamports`. `_unused` aligns both, so each takes one write.
+    #[repr(C)]
+    struct Data {
+        _unused: MaybeUninit<u32>,
+        tag: u32,
+        lamports: u64,
+    }
+    let data = Data { _unused: MaybeUninit::uninit(), tag: 2, lamports };
+    let data = unsafe { core::slice::from_raw_parts((&data as *const Data as *const u8).add(4), 12) };
     invoke_two(&SYSTEM, (from, true, true), (to, true, false), data, &[])
 }
 

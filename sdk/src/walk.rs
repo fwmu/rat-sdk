@@ -52,7 +52,7 @@ pub fn listed<const N: usize>(input: Raw, list: usize) -> Option<[usize; N]> {
     let mut i = 0;
     while i < N {
         let at = word(input, list + 8 * i);
-        if at <= last {
+        if i > 0 && at <= last {
             return None;
         }
         found[i] = at;

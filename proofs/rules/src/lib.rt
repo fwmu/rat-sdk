@@ -7,7 +7,7 @@ pub fn after_deposit(balance: u64, amount: u64) -> Option<u64>
     ensures added { (after : ℕ) → result ≡ Some after → after ≡ balance + amount }
     ensures refused { result ≡ None → 2 ^ 64 ≤ balance + amount }
 {
-    balance.checked_add(amount)
+    if amount <= u64::MAX - balance { Some(balance + amount) } else { None }
 }
 
 #[inline(always)]
