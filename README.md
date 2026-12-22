@@ -40,7 +40,15 @@ pub unsafe extern "C" fn entrypoint(input: *mut u8, data: *const u8) -> u64 {
 | `pda` | Derives program addresses |
 | `cpi` | Calls any program, with signer seeds |
 
-It's on [crates.io](https://crates.io/crates/rat-sdk). To start a program, copy [`starter/template`](starter/template), rename `gitignore` to `.gitignore`, and run `cargo build-sbf --tools-version v1.59`.
+To start a program:
+
+```sh
+npx rat-sdk my-program
+cd my-program
+cargo build-sbf --tools-version v1.59
+```
+
+The library is [`rat-sdk` on crates.io](https://crates.io/crates/rat-sdk). The [npm package](https://www.npmjs.com/package/rat-sdk) only makes the starting files, which are in [`starter/template`](starter/template).
 
 ## How it's built
 

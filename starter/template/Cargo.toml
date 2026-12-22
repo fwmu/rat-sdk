@@ -13,6 +13,6 @@ lto = "fat"
 codegen-units = 1
 panic = "abort"
 [dependencies]
-rat-sdk = "0.0.1"
+rat-sdk = "0.0.2"
 [build-dependencies]
-rat-build = "0.0.1"
+rat-build = "0.0.2"

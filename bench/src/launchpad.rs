@@ -238,7 +238,7 @@ pub fn run() {
     check_mul_div();
     println!("\n{:<16} {:>7} {:>8} {:>9}", "launchpad", "create", "buy", "sell");
     let all = [
-        ("rat-sdk", "0.0.1", "rat/target/deploy/launchpad_rat.so", false),
+        ("rat-sdk", "0.0.2", "rat/target/deploy/launchpad_rat.so", false),
         ("Pinocchio, r2", "0.12.0", "pinocchio/target/r2/launchpad_pinocchio.so", false),
         ("Pinocchio", "0.12.0", "pinocchio/target/deploy/launchpad_pinocchio.so", false),
         ("Anchor", "1.2.2", "anchor/target/deploy/launchpad_anchor.so", true),

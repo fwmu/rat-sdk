@@ -56,6 +56,8 @@ pre { margin: 0; padding: 18px 20px; overflow-x: auto; border: 1px solid var(--l
 <a class="in-page" href="#launchpad">launchpad</a>
 <a class="in-page" href="#proven">proven</a>
 <a href="https://github.com/fwmu/rat-sdk">github</a>
+<a href="https://crates.io/crates/rat-sdk">crates.io</a>
+<a href="https://www.npmjs.com/package/rat-sdk">npm</a>
 <a href="https://x.com/ratsdk">x</a>
 </nav></header>
 <main>
@@ -114,9 +116,11 @@ pub unsafe extern "C" fn entrypoint(input: *mut u8, data: *const u8) -&gt; u64 {
         Err(e) =&gt; e,
     }
 }</code></pre>
-<p>It’s on crates.io as <a href="https://crates.io/crates/rat-sdk">rat-sdk</a>. To start a program, copy the <a href="https://github.com/fwmu/rat-sdk/tree/main/starter/template">starter</a>, or add it to a program that has the same build files:</p>
-<pre><code>cargo add rat-sdk
-cargo add --build rat-build</code></pre>
+<p>Start a program. You need Node, Rust and the Solana CLI.</p>
+<pre><code>npx rat-sdk my-program
+cd my-program
+cargo build-sbf --tools-version v1.59</code></pre>
+<p>The library is on <a href="https://crates.io/crates/rat-sdk">crates.io</a>, the starter is on <a href="https://www.npmjs.com/package/rat-sdk">npm</a>, and the code is on <a href="https://github.com/fwmu/rat-sdk">GitHub</a>.</p>
 </main>
 </body>
 </html>

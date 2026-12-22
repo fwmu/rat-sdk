@@ -1,6 +1,6 @@
 [package]
 name = "rat-sdk"
-version = "0.0.1"
+version = "0.0.2"
 edition = "2021"
 rust-version = "1.84"
 description = "A small library for writing Solana programs in Rattle. Experimental and unaudited."
@@ -15,4 +15,4 @@ path = "solana.rs"
 [lints.rust]
 unexpected_cfgs = "allow"
 [build-dependencies]
-rat-build = { path = "../rat-build", version = "0.0.1" }
+rat-build = { path = "../rat-build", version = "0.0.2" }
