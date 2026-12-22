@@ -220,7 +220,22 @@ fn one(name: &str, version: &str, so: &str, anchor: bool) -> String {
     format!(r#"{{"name":"{name}","version":"{version}","create":{create},"buy":{buy},"sell":{sell},"bytes":{size},"lamports":{lamports},"attacks_refused":{refused}}}"#)
 }
 
+/// `mul_div` against 128-bit maths, at the edges of what it allows and at random.
+fn check_mul_div() {
+    let (top, top_b) = ((1u64 << 50) - 1, (1u64 << 39) - 1);
+    let same = |a: u64, b: u64, d: u64| {
+        let want = a as u128 * b as u128 / d as u128;
+        if want <= u64::MAX as u128 { assert_eq!(mul_div(a, b, d) as u128, want, "{a} * {b} / {d}"); }
+    };
+    let edges = |top: u64| [0, 1, 2, 8191, 8192, 8193, (1 << 26) - 1, 1 << 26, top / 2, top - 1, top];
+    for a in edges(top) { for b in edges(top_b) { for d in edges(top) { if d > 0 { same(a, b, d); } } } }
+    let mut x = 0x9e3779b97f4a7c15u64;
+    let mut next = || { x ^= x << 13; x ^= x >> 7; x ^= x << 17; x };
+    for _ in 0..3_000_000 { same(next() & top, next() & top_b, (next() & top).max(1)); }
+}
+
 pub fn run() {
+    check_mul_div();
     println!("\n{:<16} {:>7} {:>8} {:>9}", "launchpad", "create", "buy", "sell");
     let all = [
         ("rat-sdk", "0.0.1", "rat/target/deploy/launchpad_rat.so", false),

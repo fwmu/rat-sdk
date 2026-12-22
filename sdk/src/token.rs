@@ -1,5 +1,7 @@
 //! The SPL Token program. Token-2022 is not supported.
-use crate::{cpi::invoke, Account, Address};
+use core::mem::MaybeUninit;
+
+use crate::{cpi::{invoke, invoke_three, invoke_two}, Account, Address};
 
 /// TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA
 pub const TOKEN: Address = [
@@ -9,6 +11,25 @@ pub const TOKEN: Address = [
 
 pub const MINT_SPACE: u64 = 82;
 pub const ACCOUNT_SPACE: u64 = 165;
+
+/// A call's data: a tag and an amount. `_unused` aligns both, so each takes one write.
+#[repr(C)]
+struct Amount {
+    _unused: MaybeUninit<[u8; 7]>,
+    tag: u8,
+    amount: u64,
+}
+
+impl Amount {
+    #[inline(always)]
+    fn new(tag: u8, amount: u64) -> Self {
+        Amount { _unused: MaybeUninit::uninit(), tag, amount }
+    }
+    #[inline(always)]
+    fn bytes(&self) -> &[u8] {
+        unsafe { core::slice::from_raw_parts((self as *const Self as *const u8).add(7), 9) }
+    }
+}
 
 /// Who may move the tokens of `account`, or `None` if it isn't a token account.
 #[inline(always)]
@@ -29,10 +50,8 @@ pub fn transfer(
     amount: u64,
     signers: &[&[&[u8]]],
 ) -> Result<(), u64> {
-    let mut data = [0u8; 9];
-    data[0] = 3;
-    data[1..].copy_from_slice(&amount.to_le_bytes());
-    invoke(&TOKEN, [from, to, authority], [(true, false), (true, false), (false, true)], &data, signers)
+    let data = Amount::new(3, amount);
+    invoke_three(&TOKEN, (from, true, false), (to, true, false), (authority, false, true), data.bytes(), signers)
 }
 
 /// Makes `mint` a coin whose supply `authority` controls. No one can freeze it.
@@ -53,7 +72,7 @@ pub fn initialize_account(account: &mut Account, mint: &mut Account, authority: 
     let mut data = [0u8; 33];
     data[0] = 18;
     data[1..].copy_from_slice(authority);
-    invoke(&TOKEN, [account, mint], [(true, false), (false, false)], &data, &[])
+    invoke_two(&TOKEN, (account, true, false), (mint, false, false), &data, &[])
 }
 
 /// Makes new tokens. `authority` signs, or `signers` holds its seeds if it's this program's.
@@ -65,14 +84,12 @@ pub fn mint_to(
     amount: u64,
     signers: &[&[&[u8]]],
 ) -> Result<(), u64> {
-    let mut data = [0u8; 9];
-    data[0] = 7;
-    data[1..].copy_from_slice(&amount.to_le_bytes());
-    invoke(&TOKEN, [mint, to, authority], [(true, false), (true, false), (false, true)], &data, signers)
+    let data = Amount::new(7, amount);
+    invoke_three(&TOKEN, (mint, true, false), (to, true, false), (authority, false, true), data.bytes(), signers)
 }
 
 /// Fixes the supply of `mint` forever. `authority` signs, as for `mint_to`.
 #[inline(always)]
 pub fn end_minting(mint: &mut Account, authority: &mut Account, signers: &[&[&[u8]]]) -> Result<(), u64> {
-    invoke(&TOKEN, [mint, authority], [(true, false), (false, true)], &[6, 0, 0], signers)
+    invoke_two(&TOKEN, (mint, true, false), (authority, false, true), &[6, 0, 0], signers)
 }

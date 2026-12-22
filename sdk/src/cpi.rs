@@ -103,6 +103,21 @@ pub(crate) fn invoke_two(
     call(program, &metas, &infos, data, signers)
 }
 
+/// `invoke` for three accounts, for the same reason.
+#[inline(always)]
+pub(crate) fn invoke_three(
+    program: &Address,
+    a: (&mut Account, bool, bool),
+    b: (&mut Account, bool, bool),
+    c: (&mut Account, bool, bool),
+    data: &[u8],
+    signers: &[&[&[u8]]],
+) -> Result<(), u64> {
+    let metas = [Meta::new(&*a.0, a.1, a.2), Meta::new(&*b.0, b.1, b.2), Meta::new(&*c.0, c.1, c.2)];
+    let infos = [info(&*a.0), info(&*b.0), info(&*c.0)];
+    call(program, &metas, &infos, data, signers)
+}
+
 #[inline(always)]
 fn call(program: &Address, metas: &[Meta], infos: &[Info], data: &[u8], signers: &[&[&[u8]]]) -> Result<(), u64> {
     let call = Instruction {

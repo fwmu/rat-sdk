@@ -31,6 +31,23 @@ pub struct Trade {
     pub fee: u64,
 }
 
+/// `a * b / d`, rounded down, for `a` and `d` below 2^50 and `b` below 2^39.
+///
+/// `a * b` doesn't fit in 64 bits, and dividing 128 bits is slow on Solana. This is long
+/// division instead, with 13 bits of `b` at a time, so that no step goes past 64 bits.
+#[inline(always)]
+pub fn mul_div(a: u64, b: u64, d: u64) -> u64 {
+    let x = a * (b >> 26);
+    let (q, r) = (x / d, x % d);
+    let x = (r << 13) + a * (b >> 13 & 0x1fff);
+    let (q, r) = ((q << 13) + x / d, x % d);
+    let x = (r << 13) + a * (b & 0x1fff);
+    (q << 13) + x / d
+}
+
+/// `mul_div` needs `sol` to be below this. A curve never gets past 116 SOL.
+const MOST_SOL: u64 = 1 << 39;
+
 /// One percent, rounded up.
 #[inline(always)]
 fn fee(amount: u64) -> u64 {
@@ -44,12 +61,11 @@ pub fn buy(sol: u64, tokens: u64, amount: u64, most: u64) -> Result<Trade, u64> 
     if tokens <= END_TOKENS { return Err(SOLD_OUT); }
     if amount > tokens - END_TOKENS { return Err(TOO_MUCH); }
     let left = tokens - amount;
-    let cost = amount as u128 * sol as u128 / left as u128 + 1;
-    if cost > most as u128 { return Err(BAD_PRICE); }
-    let cost = cost as u64;
+    if tokens > START_TOKENS || sol >= MOST_SOL { return Err(TOO_MUCH); }
+    let cost = mul_div(amount, sol, left) + 1;
     let fee = fee(cost);
-    if fee > most - cost { return Err(BAD_PRICE); }
-    Ok(Trade { sol: sol.checked_add(cost).ok_or(TOO_MUCH)?, tokens: left, moved: cost, fee })
+    if cost + fee > most { return Err(BAD_PRICE); }
+    Ok(Trade { sol: sol + cost, tokens: left, moved: cost, fee })
 }
 
 /// Sells exactly `amount` tokens for at least `least` lamports, after the fee.
@@ -60,7 +76,8 @@ pub fn sell(sol: u64, tokens: u64, amount: u64, least: u64) -> Result<Trade, u64
     // No more than the curve has sold.
     if tokens > START_TOKENS || amount > START_TOKENS - tokens { return Err(TOO_MUCH); }
     let tokens = tokens + amount;
-    let paid = (amount as u128 * sol as u128 / tokens as u128) as u64;
+    if sol >= MOST_SOL { return Err(TOO_MUCH); }
+    let paid = mul_div(amount, sol, tokens);
     // The rounding makes this impossible. It's here in case that is ever wrong.
     if sol < START_SOL || paid > sol - START_SOL { return Err(TOO_MUCH); }
     let fee = fee(paid);
