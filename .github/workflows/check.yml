@@ -81,4 +81,5 @@ jobs:
           }
           broken rules after_withdraw 's/Some(balance - amount)/Some(balance)/'
           broken walk next 's/at + 10336/at + 10328/'
-          broken walk walk 's/return None;//'
+          broken walk walk '0,/return None;/s///'
+          broken walk listed 's/at <= last/at < last/'

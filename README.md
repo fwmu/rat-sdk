@@ -2,20 +2,24 @@
 
 # rat-sdk
 
-A small, zero-copy library for writing Solana programs in Rust, with its riskiest arithmetic proven in [Rattle](https://github.com/anthropics/rattle).
+Write Solana programs in Rust, as fast as [Pinocchio](https://github.com/anza-xyz/pinocchio), with the code that finds your accounts proven in [Rattle](https://github.com/anthropics/rattle).
+
+- **Proven.** A machine checks that finding the accounts never reads outside what the runtime provides, and that the example vaults' balance math is exact.
+- **Strict by default.** An extra, missing or repeated account is refused before your code runs.
+- **Fast.** It uses [slightly less compute than Pinocchio 0.12](#compute-units) on the same small vault.
 
 > **Experimental and unaudited. Don't use it with real funds.** Some of it is proven and some is only tested. [The list is below](#what-is-proven).
 
 ```rust
-use rat_sdk::{parse, system};
+use rat_sdk::{parse_listed, refuse, system};
 
 #[no_mangle]
-pub unsafe extern "C" fn entrypoint(input: *mut u8) -> u64 {
+pub unsafe extern "C" fn entrypoint(input: *mut u8, data: *const u8) -> u64 {
     // Exactly three accounts, none of them repeated.
-    match parse::<3>(input) {
+    match parse_listed::<3>(input, data) {
         Ok(i) => {
             let [mut from, mut to, _system] = i.accounts;
-            if !from.is_signer() { return 10; }
+            if !from.is_signer() { return refuse(10); }
             system::transfer(&mut from, &mut to, 1_000).err().unwrap_or(0)
         }
         Err(e) => e,
@@ -25,7 +29,9 @@ pub unsafe extern "C" fn entrypoint(input: *mut u8) -> u64 {
 
 | Module | What it does |
 |---|---|
-| `parse` | Reads the accounts, instruction data and program ID without copying them |
+| `parse_listed` | Reads the accounts, instruction data and program ID without copying them. It needs [SIMD-0449](https://github.com/anza-xyz/pinocchio/releases/tag/pinocchio%40v0.12.0), which is live on mainnet. |
+| `parse` | The same without SIMD-0449, for a few more compute units |
+| `refuse` | Returns an error code without slowing down the calls that succeed |
 | `system` | Transfers lamports and creates accounts |
 | `token` | Transfers SPL tokens. Token-2022 isn't supported. |
 | `pda` | Derives program addresses |
@@ -35,24 +41,29 @@ It isn't on crates.io. To try it, copy [`vault-rat`](vault-rat) or [`vault-token
 
 ## Compute units
 
-The same SOL vault, written with rat-sdk and with Pinocchio 0.12, both built with platform-tools v1.59 and run in LiteSVM. Lower is better.
+The same SOL vault, written with rat-sdk and with Pinocchio 0.12, built with platform-tools v1.59 and run in LiteSVM 0.18.5. Lower is better.
 
-| | rat-sdk | Pinocchio |
-|---|---:|---:|
-| Open | 102 | 100 |
-| Deposit | 1,318 | 1,290 |
-| Withdraw | 94 | 90 |
+| | rat-sdk | Pinocchio, r2 entrypoint | Pinocchio, standard entrypoint |
+|---|---:|---:|---:|
+| Open | 58 | 61 | 82 |
+| Deposit | 1,206 | 1,215 | 1,236 |
+| Withdraw | 67 | 69 | 90 |
+| Program size, bytes | 2,968 | 2,584 | 3,024 |
 
-This is one small program, so expect other programs to differ.
+The r2 entrypoint is Pinocchio's fastest. Most of the lead over it comes from `refuse`, which makes the program larger, and the same trick would work in a Pinocchio program. This is one small program, so expect others to differ. [CI](.github/workflows/check.yml) prints these numbers on each push.
 
 ## What is proven
 
 Rattle checks these on each push.
 
-- **[Finding the accounts](proofs/walk/src/lib.rt)**: for any number of accounts, every read that finds them stays inside the input, each account is found at its right place, and an input with a repeated account is refused. This assumes that the runtime lays out its input [as described here](proofs/walk/specs/Lib.antt).
+- **[Finding the accounts](proofs/walk/src/lib.rt)**, for any number of them:
+  - `parse_listed` reads the runtime's list of account addresses without going past its end, returns exactly what is listed, and refuses the list if any two addresses are the same.
+  - `parse` walks the input itself. Every read stays inside it, each account is found at its right place, and a repeated account is refused.
+
+  Both assume that the runtime lays out its input [as described here](proofs/walk/specs/Lib.antt). `parse_listed` also trusts the addresses in the list.
 - **[The vaults' money rules](proofs/rules/src/lib.rt)**: a withdrawal is allowed only up to the balance, and the balance after a deposit or a withdrawal is exact.
 
-CI also breaks this code on purpose in three ways and checks that Rattle refuses each one.
+CI also breaks this code on purpose in four ways and checks that Rattle refuses each one.
 
 ## What is trusted or only tested
 
@@ -64,10 +75,11 @@ CI also breaks this code on purpose in three ways and checks that Rattle refuses
 
 ## Run it
 
-You need Rust and the Solana CLI.
+You need Rust 1.97.1 or newer and the Solana CLI.
 
 ```sh
 for v in vault-rat vault-pinocchio vault-token; do (cd $v && cargo build-sbf --tools-version v1.59); done
+(cd vault-pinocchio && cargo build-sbf --tools-version v1.59 --features r2 --sbf-out-dir target/r2)
 (cd bench && cargo run)
 (cd sdk && cargo test)
 ```
