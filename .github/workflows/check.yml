@@ -41,6 +41,15 @@ jobs:
           done
           wait $bench
       - run: cd bench && cargo +1.99.1 run --locked
+      - name: The starter makes a program that works
+        run: |
+          starter/copy.sh
+          node starter/npm/new.js hello-rat
+          PYTHONPATH=starter/pip python3 -c 'import sys, rat_sdk; sys.argv = ["", "hello-pip"]; rat_sdk.main()'
+          diff <(cat hello-rat/src/* hello-rat/*.*) <(cat hello-pip/src/* hello-pip/*.* | sed 's/hello-pip/hello-rat/; s/hello_pip/hello_rat/')
+          printf '[patch.crates-io]\nrat-sdk = { path = "../sdk" }\nrat-build = { path = "../rat-build" }\n' >> hello-rat/Cargo.toml
+          (cd hello-rat && cargo build-sbf --tools-version v1.59)
+          cd bench && cargo +1.99.1 run --locked --example starter ../hello-rat/target/deploy/hello_rat.so
       - uses: actions/upload-artifact@v4
         with:
           name: results
@@ -90,6 +99,7 @@ jobs:
           copy vault_rat vault-rat/src
           copy vault_token vault-token/src
           copy launchpad launchpad/rat/src
+          copy starter starter/template/src
           cd proofs && bazel build --disk_cache ~/bazel-disk --color=no --curses=no --show_progress_rate_limit=30 //programs/...
       - name: Prove the rules
         run: cd proofs && bazel build --disk_cache ~/bazel-disk --color=no --curses=no --show_progress_rate_limit=30 //rules //walk //checks

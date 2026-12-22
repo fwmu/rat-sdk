@@ -2,4 +2,11 @@
 name = "rat-build"
 version = "0.0.1"
 edition = "2021"
+rust-version = "1.84"
+description = "Builds Rattle programs for Solana. Part of rat-sdk."
+repository = "https://github.com/fwmu/rat-sdk"
+homepage = "https://fwmu.github.io/rat-sdk/"
+license = "Apache-2.0"
+readme = "README.md"
+keywords = ["solana", "rattle", "build"]
 [workspace]

@@ -1,0 +1,23 @@
+//! Sends lamports from one account to another.
+//!
+//! accounts: [from, to, system program]. data: the lamports, as a little-endian u64.
+#![dialect(Rust)]
+#![targets("x86_64-linux")]
+use rat_sdk::{parse_listed, refuse, system};
+
+const NOT_SIGNED: u64 = 10;
+const BAD_DATA: u64 = 11;
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn entrypoint(input: *mut u8, data: *const u8) -> u64 {
+    // Exactly three accounts, none of them repeated.
+    match parse_listed::<3>(input, data) {
+        Ok(i) => {
+            let [mut from, mut to, _system] = i.accounts;
+            if !from.is_signer() { return refuse(NOT_SIGNED); }
+            let Ok(lamports) = i.data.try_into() else { return refuse(BAD_DATA) };
+            system::transfer(&mut from, &mut to, u64::from_le_bytes(lamports)).err().unwrap_or(0)
+        }
+        Err(e) => e,
+    }
+}

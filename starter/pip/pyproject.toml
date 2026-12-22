@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rat-sdk"
+version = "0.0.1"
+description = "Starts a Solana program written in Rattle with rat-sdk"
+readme = "README.md"
+requires-python = ">=3.9"
+license = "Apache-2.0"
+keywords = ["solana", "rattle"]
+
+[project.urls]
+Homepage = "https://fwmu.github.io/rat-sdk/"
+Source = "https://github.com/fwmu/rat-sdk"
+
+[project.scripts]
+rat-sdk = "rat_sdk:main"
+
+[tool.setuptools]
+packages = ["rat_sdk"]
+package-data = { rat_sdk = ["template/*", "template/src/*"] }

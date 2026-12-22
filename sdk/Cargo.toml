@@ -2,9 +2,17 @@
 name = "rat-sdk"
 version = "0.0.1"
 edition = "2021"
+rust-version = "1.84"
+description = "A small library for writing Solana programs in Rattle. Experimental and unaudited."
+repository = "https://github.com/fwmu/rat-sdk"
+homepage = "https://fwmu.github.io/rat-sdk/"
+license = "Apache-2.0"
+readme = "../README.md"
+keywords = ["solana", "rattle", "no_std", "sbpf"]
+categories = ["no-std", "cryptography::cryptocurrencies"]
 [lib]
 path = "solana.rs"
 [lints.rust]
 unexpected_cfgs = "allow"
 [build-dependencies]
-rat-build = { path = "../rat-build" }
+rat-build = { path = "../rat-build", version = "0.0.1" }

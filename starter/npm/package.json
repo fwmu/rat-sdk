@@ -1,0 +1,27 @@
+{
+  "name": "rat-sdk",
+  "version": "0.0.1",
+  "description": "Starts a Solana program written in Rattle with rat-sdk",
+  "type": "module",
+  "bin": {
+    "rat-sdk": "new.js"
+  },
+  "files": [
+    "new.js",
+    "template"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "solana",
+    "rattle"
+  ],
+  "homepage": "https://fwmu.github.io/rat-sdk/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/fwmu/rat-sdk.git",
+    "directory": "starter/npm"
+  },
+  "license": "Apache-2.0"
+}
