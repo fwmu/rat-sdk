@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/logo.svg" width="160" alt="rat-sdk logo: a rat with a rattle on its tail"></p>
+
 # rat-sdk
 
 A small, zero-copy library for writing Solana programs, designed so that its unsafe code can be proven in [Rattle](https://github.com/anthropics/rattle).

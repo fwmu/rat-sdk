@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="rat-sdk">
+  <rect width="512" height="512" rx="112" fill="#14110f"/>
+  <!-- tail: a rattle at its end -->
+  <path d="M250 372 C400 420 462 330 420 262" fill="none" stroke="#f2e9dc" stroke-width="20" stroke-linecap="round"/>
+  <g fill="#ff7a45">
+    <rect x="386" y="222" width="52" height="28" rx="14" transform="rotate(-24 412 236)"/>
+    <rect x="378" y="190" width="42" height="26" rx="13" transform="rotate(-24 399 203)"/>
+    <rect x="370" y="160" width="32" height="24" rx="12" transform="rotate(-24 386 172)"/>
+  </g>
+  <!-- ears -->
+  <circle cx="150" cy="166" r="62" fill="#f2e9dc"/><circle cx="150" cy="166" r="34" fill="#ff7a45"/>
+  <circle cx="306" cy="166" r="62" fill="#f2e9dc"/><circle cx="306" cy="166" r="34" fill="#ff7a45"/>
+  <!-- head -->
+  <path d="M228 156 C326 156 356 222 344 284 C332 346 270 408 228 408 C186 408 124 346 112 284 C100 222 130 156 228 156Z" fill="#f2e9dc"/>
+  <circle cx="180" cy="270" r="17" fill="#14110f"/><circle cx="276" cy="270" r="17" fill="#14110f"/>
+  <ellipse cx="228" cy="384" rx="25" ry="19" fill="#ff7a45"/>
+</svg>
