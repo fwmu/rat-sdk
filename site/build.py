@@ -21,17 +21,16 @@ LINK = {
 columns = ["open", "deposit", "withdraw", "bytes", "lamports"]
 best = {c: min(r[c] for r in rows if c in r) for c in columns}
 rows.sort(key=lambda r: r["open"] + r["deposit"])
-whole.sort(key=rows.index)
 
 def name(r):
     n = html.escape(r["name"])
     logo = LOGO.get(r["name"], f"logos/{r['name'].lower()}.png")
-    return f'<th scope="row"><img src="{logo}" alt="" width="24" height="24"><span><a href="{LINK[r["name"]]}">{n}</a> <small>{html.escape(r["version"])}</small></span></th>'
+    return f'<th scope="row"><div><img src="{logo}" alt="" width="24" height="24"><span><a href="{LINK[r["name"]]}">{n}</a> <small>{html.escape(r["version"])}</small></span></div></th>'
 
 def number(r, c):
     if c not in r:
         return "<td>–</td>"
-    text = f"{r[c] / 1e9:.4f}" if c == "lamports" else f"{r[c]:,}"
+    text = f"{r[c] / 1e9:.5f}" if c == "lamports" else f"{r[c]:,}"
     return f'<td class="best">{text}</td>' if r[c] == best[c] else f"<td>{text}</td>"
 
 def table(head, body):
@@ -45,13 +44,14 @@ results = table(
 word = lambda yes: '<td class="best">refused</td>' if yes else "<td>accepted</td>"
 strict = table(
     ["", "Extra account", "Repeated account"],
-    [name(r) + word(r["refuses_extra"]) + word(r["refuses_repeated"]) for r in whole],
+    [name(r) + word(r["refuses_extra"]) + word(r["refuses_repeated"]) for r in rows],
 )
 attacks = min(r["attacks_refused"] for r in whole)
 measured = f' Measured at commit <a href="{REPO}/commit/{commit}">{commit[:7]}</a>.' if commit else ""
 
+rootbit = next((f'{r["open_bytes"]:,} and {r["deposit_bytes"]:,} bytes' for r in rows if "open_bytes" in r), "")
 page = (here / "page.html").read_text()
-for key, value in {"RESULTS": results, "STRICT": strict, "ATTACKS": str(attacks), "MEASURED": measured}.items():
+for key, value in {"ROOTBIT": rootbit, "RESULTS": results, "STRICT": strict, "ATTACKS": str(attacks), "MEASURED": measured}.items():
     page = page.replace("{{" + key + "}}", value)
 assert "{{" not in page
 

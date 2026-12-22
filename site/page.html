@@ -38,7 +38,7 @@ table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nu
 th, td { padding: 11px 0 11px 20px; border-bottom: 1px solid var(--line); text-align: right; font-weight: 400; white-space: nowrap }
 thead th { color: var(--soft); font-size: 14px }
 th:first-child { padding-left: 0; text-align: left }
-tbody th { display: flex; align-items: center; gap: 12px }
+tbody th div { display: flex; align-items: center; gap: 12px }
 tbody th a { text-decoration: none }
 small { color: var(--soft); font-size: 13px }
 .best { color: var(--red); font-weight: 600 }
@@ -46,7 +46,7 @@ ul { max-width: 640px; margin: 0; padding-left: 18px }
 li { margin: 8px 0 }
 li::marker { color: var(--soft) }
 pre { margin: 0; padding: 18px 20px; overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; color: var(--strong); font: 14px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace }
-@media (max-width: 560px) { nav { gap: 16px } main { padding-top: 40px } .intro { font-size: 18px } h2 { margin-top: 48px } nav .in-page { display: none } }
+@media (max-width: 560px) { nav { gap: 16px } main { padding-top: 40px } .intro { font-size: 18px } h2 { margin-top: 48px } nav .in-page { display: none } table { font-size: 14px } thead th { font-size: 12px } th, td { padding-left: 12px } th:first-child { position: sticky; left: 0; background: var(--back) } tbody th div { gap: 8px } img { width: 20px; height: 20px } td + td + td { padding-left: 10px } table small { display: none } pre { font-size: 12px; padding: 14px } }
 </style>
 </head>
 <body>
@@ -64,18 +64,18 @@ pre { margin: 0; padding: 18px 20px; overflow-x: auto; border: 1px solid var(--l
 <h2 id="results">Results</h2>
 {{RESULTS}}
 <p>The same small SOL vault in each framework. Open, deposit and withdraw are in compute units. Lower is better, and the lowest is in red.</p>
-<p>Rootbit is a language of its own. It has no way to pay SOL out of an account, so it can’t do the whole vault. Its open and deposit are two separate programs.</p>
+<p>Rootbit is a language of its own. It has no way to pay SOL out of an account, so it can’t do the whole vault. Its open and deposit are two separate programs, of {{ROOTBIT}}, so together they are smaller than ours. It also has <a href="https://github.com/SrMessiSOL/rootbit/tree/main/compare">a benchmark of 14 finance calculations</a>, which we haven’t run rat-sdk on.</p>
 
 <h2>Accounts you didn’t ask for</h2>
 {{STRICT}}
-<p>What the vault does when it’s sent one account too many, or the user again where the System program should be. A program can check for this itself in any framework. rat-sdk does it by default.</p>
+<p>What the vault does when it’s sent one account too many, or the user again where the System program should be. Quasar and Anchor catch the second one by checking which program that account is. rat-sdk and Rootbit refuse any repeat, wherever it is.</p>
 
 <h2 id="proven">Proven</h2>
 <ul>
 <li>Finding the accounts never reads outside what the runtime provides.</li>
-<li>No account is ever given to your program twice.</li>
-<li>Our vault only opens, pays in or pays out if the right person signed, the program holds the vault, and its owner matches.</li>
-<li>Our vault never pays out more than its balance, and the balance afterwards is exact.</li>
+<li>A call that repeats an account is refused.</li>
+<li>Our vault’s checks only pass if the user signed, the program holds the vault, and the vault is theirs or, to open it, empty.</li>
+<li>Our vault’s money rules never allow more than the balance out, and the balance afterwards is exact.</li>
 </ul>
 
 <h2>Only tested, or trusted</h2>

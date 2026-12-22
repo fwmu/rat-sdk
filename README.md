@@ -4,7 +4,7 @@
 
 Write Solana programs in Rust, as fast as [Pinocchio](https://github.com/anza-xyz/pinocchio), with the code that finds your accounts proven in [Rattle](https://github.com/anthropics/rattle).
 
-- **Proven.** A machine checks that finding the accounts never reads outside what the runtime provides, and that the example vaults' balance math is exact.
+- **Proven.** A machine checks that finding the accounts never reads outside what the runtime provides, and that the example vault only lets the right person in and gets its balances exactly right.
 - **Strict by default.** An extra, missing or repeated account is refused before your code runs.
 - **Fast.** It uses [slightly less compute than Pinocchio 0.12](#compute-units) on the same small vault.
 
@@ -45,12 +45,12 @@ The same SOL vault, written with rat-sdk and with Pinocchio 0.12, built with pla
 
 | | rat-sdk | Pinocchio, r2 entrypoint | Pinocchio, standard entrypoint |
 |---|---:|---:|---:|
-| Open | 58 | 61 | 82 |
-| Deposit | 1,206 | 1,215 | 1,236 |
-| Withdraw | 67 | 69 | 90 |
-| Program size, bytes | 2,968 | 2,584 | 3,024 |
+| Open | 57 | 61 | 82 |
+| Deposit | 1,202 | 1,213 | 1,234 |
+| Withdraw | 64 | 66 | 87 |
+| Program size, bytes | 2,520 | 2,544 | 2,984 |
 
-The r2 entrypoint is Pinocchio's fastest. Most of the lead over it comes from `refuse`, which makes the program larger, and the same trick would work in a Pinocchio program. This is one small program, so expect others to differ. [CI](.github/workflows/check.yml) prints these numbers on each push.
+The r2 entrypoint is Pinocchio's fastest. The same tricks would work in a Pinocchio program, and this is one small program, so expect others to differ. [The website](https://fwmu.github.io/rat-sdk/) also compares Anchor, Steel, Quasar, solana-program and Rootbit. [CI](.github/workflows/check.yml) prints these numbers on each push.
 
 ## What is proven
 
@@ -62,14 +62,15 @@ Rattle checks these on each push.
 
   Both assume that the runtime lays out its input [as described here](proofs/walk/specs/Lib.antt). `parse_listed` also trusts the addresses in the list.
 - **[The vaults' money rules](proofs/rules/src/lib.rt)**: a withdrawal is allowed only up to the balance, and the balance after a deposit or a withdrawal is exact.
+- **[Who may use the SOL vault](proofs/checks/src/lib.rt)**: its checks pass only if the user signed and the program holds the vault. To open it, the vault must also have signed and be empty. To deposit or withdraw, it must belong to the user.
 
-CI also breaks this code on purpose in four ways and checks that Rattle refuses each one.
+CI also breaks this code on purpose in seven ways and checks that Rattle refuses each one.
 
 ## What is trusted or only tested
 
-- **Two one-line reads**, `byte` and `word` in [`walk.rs`](sdk/src/walk.rs). The proof uses safe versions of them. [`same.py`](proofs/same.py) checks that everything else in the proven functions is the same code that ships.
+- **A few tiny functions**: `byte` and `word` in [`walk.rs`](sdk/src/walk.rs), and `equal`, `zero` and `refuse` in [`checks.rs`](vault-rat/src/checks.rs). The proofs use simple versions of them. [`same.py`](proofs/same.py) checks that everything else in the proven functions is the same code that ships.
 - **The rest of the unsafe code**: turning those places into accounts, reading the instruction data and program ID after them, account fields, and calls into other programs. The reader is tested with random inputs and under Miri. The calls are tested in LiteSVM.
-- **The vaults' other checks**, such as who signed and who owns what. These are tested against attacks in [`bench`](bench/src).
+- **How the vaults use their checks**, such as running them in the right order, and all of the token vault's own checks. These are tested against attacks in [`bench`](bench/src).
 - **The Solana bytecode.** Solana's Rust compiler builds the programs, and no proof here covers it.
 - **The Rattle compiler in CI** is an unofficial prebuilt one, pinned by its hash.
 
@@ -80,6 +81,7 @@ You need Rust 1.97.1 or newer and the Solana CLI.
 ```sh
 for v in vault-rat vault-pinocchio vault-token; do (cd $v && cargo build-sbf --tools-version v1.59); done
 (cd vault-pinocchio && cargo build-sbf --tools-version v1.59 --features r2 --sbf-out-dir target/r2)
+for f in native anchor steel quasar; do (cd frameworks/$f && cargo build-sbf --tools-version v1.59); done
 (cd bench && cargo run)
 (cd sdk && cargo test)
 ```

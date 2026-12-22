@@ -16,7 +16,7 @@ fn zero(a: &[u8]) -> bool {
     unsafe { is_empty(&*a.as_ptr().cast()) }
 }
 
-/// To do anything: the user signed, and `program` holds the vault.
+/// To do anything: the user signed, and `program` holds the vault. Both keys must have 32 bytes.
 #[inline(always)]
 pub fn may_ask(signed: bool, held_by: &[u8], program: &[u8]) -> u64 {
     if !signed {
@@ -43,7 +43,8 @@ pub fn may_open(vault_signed: bool, data: &[u8]) -> u64 {
     0
 }
 
-/// To deposit or withdraw, also: its data is the right size and starts with the user's key.
+/// To deposit or withdraw, also: its data is the right size and starts with the user's key,
+/// which must have 32 bytes.
 #[inline(always)]
 pub fn may_use(data: &[u8], user: &[u8]) -> u64 {
     if data.len() != 40 {

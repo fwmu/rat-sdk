@@ -68,9 +68,16 @@ fn rootbit() -> Option<String> {
     let deposit = e.call(1, Some(5_000_000)).expect("Rootbit: deposit");
     assert_eq!((e.recorded(), e.lamports(&e.vault)), (5_000_000, RENT + 5_000_000));
     assert!(e.call(1, Some(u64::MAX)).is_err(), "Rootbit accepted too much");
+    let (u, v) = (e.user.insecure_clone(), e.vault.insecure_clone());
+    let d = [&[1u8][..], &5u64.to_le_bytes()].concat();
+    let metas = [AccountMeta::new(u.pubkey(), true), AccountMeta::new(v.pubkey(), false)];
+    let extra = [&metas[..], &[sys(), AccountMeta::new_readonly(Pubkey::new_unique(), false)]].concat();
+    let extra = e.send(extra, d.clone(), &[&u]).is_err();
+    let again = [&metas[..], &metas[..1]].concat();
+    let again = e.send(again, d, &[&u]).is_err();
     let size = |call| std::fs::metadata(so(call)).unwrap().len();
     println!("{:<16} {open:>7} {deposit:>8} {:>9} open is {} bytes and deposit {}", "Rootbit", "-", size("open"), size("deposit"));
-    Some(format!(r#"{{"name":"Rootbit","version":"3.5","open":{open},"deposit":{deposit}}}"#))
+    Some(format!(r#"{{"name":"Rootbit","version":"3.5","open":{open},"deposit":{deposit},"open_bytes":{},"deposit_bytes":{},"refuses_extra":{extra},"refuses_repeated":{again}}}"#, size("open"), size("deposit")))
 }
 
 pub fn run() {
