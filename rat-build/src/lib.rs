@@ -38,7 +38,12 @@ pub fn solana() {
 const PANIC: &str = r#"
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
+    #[cfg(not(target_feature = "static-syscalls"))]
     unsafe extern "C" { fn abort() -> !; }
+    // SBPF v3 calls the runtime by number. This is the hash of `abort`.
+    #[cfg(target_feature = "static-syscalls")]
+    let abort: extern "C" fn() -> ! = unsafe { core::mem::transmute(0xb6fc1a11 as usize) };
+    #[allow(unused_unsafe)]
     unsafe { abort() }
 }
 "#;

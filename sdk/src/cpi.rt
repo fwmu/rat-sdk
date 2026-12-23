@@ -61,9 +61,8 @@ fn info(a: &Account) -> Info {
     }
 }
 
-#[allow(improper_ctypes)] // The runtime reads `&[T]` as a pointer and a length.
-unsafe extern "C" {
-    fn sol_invoke_signed_c(i: *const Instruction, a: *const Info, n: u64, s: *const &[&[u8]], sn: u64) -> u64;
+syscalls! {
+    0xa22b9c85 fn sol_invoke_signed_c(i: *const Instruction, a: *const Info, n: u64, s: *const &[&[u8]], sn: u64);
 }
 
 /// Calls `program`. Each entry of `signers` is the seeds, with the bump, of an

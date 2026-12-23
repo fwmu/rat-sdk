@@ -2,6 +2,27 @@
 #![dialect(Rust)]
 #![targets("x86_64-linux")]
 
+/// Declares calls to the runtime. Each has a number, the murmur3 hash of its name. Programs for
+/// SBPF v3, which is all that the networks accept now, call the number, and older ones the name.
+macro_rules! syscalls {
+    ($($code:literal fn $name:ident($($arg:ident: $type:ty),*);)*) => {
+        $(
+            #[cfg(not(target_feature = "static-syscalls"))]
+            #[allow(improper_ctypes)] // The runtime reads `&[T]` as a pointer and a length.
+            unsafe extern "C" {
+                fn $name($($arg: $type),*) -> u64;
+            }
+            #[cfg(target_feature = "static-syscalls")]
+            #[allow(improper_ctypes_definitions)]
+            #[inline(always)]
+            unsafe fn $name($($arg: $type),*) -> u64 {
+                let call: extern "C" fn($($type),*) -> u64 = unsafe { core::mem::transmute($code as usize) };
+                call($($arg),*)
+            }
+        )*
+    };
+}
+
 pub mod args;
 pub mod cpi;
 mod extensions;

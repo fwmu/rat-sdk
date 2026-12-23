@@ -21,9 +21,9 @@ struct Rent {
     _burn: u64,
 }
 
-unsafe extern "C" {
-    fn sol_get_clock_sysvar(out: *mut Clock) -> u64;
-    fn sol_get_rent_sysvar(out: *mut Rent) -> u64;
+syscalls! {
+    0xd56b5fe9 fn sol_get_clock_sysvar(out: *mut Clock);
+    0xbf7188f6 fn sol_get_rent_sysvar(out: *mut Rent);
 }
 
 #[inline(always)]
