@@ -3,10 +3,11 @@ use core::mem::MaybeUninit;
 
 use crate::{refuse, Address, ERR_SEEDS};
 
-syscalls! {
-    0x9377323c fn sol_create_program_address(s: *const &[u8], n: u64, program: *const Address, out: *mut Address);
-    0x48504a38 fn sol_try_find_program_address(s: *const &[u8], n: u64, program: *const Address, out: *mut Address, bump: *mut u8);
-    0x11f49d86 fn sol_sha256(parts: *const &[u8], n: u64, out: *mut Address);
+#[allow(improper_ctypes)] // The runtime reads `&[T]` as a pointer and a length.
+unsafe extern "C" {
+    fn sol_create_program_address(s: *const &[u8], n: u64, program: *const Address, out: *mut Address) -> u64;
+    fn sol_try_find_program_address(s: *const &[u8], n: u64, program: *const Address, out: *mut Address, bump: *mut u8) -> u64;
+    fn sol_sha256(parts: *const &[u8], n: u64, out: *mut Address) -> u64;
 }
 
 /// The address for these seeds, the last of which is the bump.
