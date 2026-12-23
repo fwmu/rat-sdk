@@ -2,3 +2,30 @@ from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
 
 pub from Rattle.core.specs.Lemmas.Auto use with_elements as default_tactic
+
+from Prim.Native.Nat use ℕ, suc, ◌+◌, ◌<◌, ◌≤◌
+from Rattle.extensions.crate.needs use harmless-loop-at-preserved-goal
+from Rattle.extensions.specs use short, place, Describes
+from std.Logic use inl, inr, ◌⊎◌
+from std.Path use ap, subst, sym, ◌∙◌, ◌≡◌
+
+before_or_last : (j i : ℕ) → j < suc i → (j < i) ⊎ (j ≡ i)
+before_or_last j i less = omega
+
+pub harmless-loop-at-preserved {𝓁} : harmless-loop-at-preserved-goal {𝓁}
+harmless-loop-at-preserved known =
+    let list = known.args.data.now in
+    let now = known.loop-at in
+    let i = now.invariant.i in
+    let here = now.invariant.here in
+    let this : Describes list now.at =
+        (omega only (known.short-kind.ensures.value, known.if-kind-lt18.is),
+          omega only (known.short-kind.ensures.value, known.if-kind-gt23.is)) in
+    record {
+      i = suc i;
+      here = known.at.is ∙ ap (λ size. now.at + 4 + size) known.short.ensures.value
+        ∙ ap (λ at. at + 4 + short list (at + 2)) here;
+      clean = λ j less. elim (before_or_last j i less) [
+          inl earlier ↦ now.invariant.clean j earlier
+        | inr same ↦ subst (Describes list) (here ∙ ap (place list) (sym same)) this ];
+    }
