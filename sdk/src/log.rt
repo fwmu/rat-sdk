@@ -1,0 +1,18 @@
+//! What others can read about a transaction afterwards.
+#[allow(improper_ctypes)] // The runtime reads `&[T]` as a pointer and a length.
+unsafe extern "C" {
+    fn sol_log_(text: *const u8, len: u64);
+    fn sol_log_data(parts: *const &[u8], n: u64);
+}
+
+/// Writes a line to the log.
+#[inline(always)]
+pub fn text(line: &str) {
+    unsafe { sol_log_(line.as_ptr(), line.len() as u64) }
+}
+
+/// Writes an event for apps to read. Each part is a separate base64 string in the log.
+#[inline(always)]
+pub fn event(parts: &[&[u8]]) {
+    unsafe { sol_log_data(parts.as_ptr(), parts.len() as u64) }
+}

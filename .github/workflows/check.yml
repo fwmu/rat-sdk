@@ -25,6 +25,8 @@ jobs:
           (cd bench && cargo +1.99.1 build --locked) & bench=$!
           (cd vault-rat && cargo build-sbf --tools-version v1.59)
           (cd vault-token && cargo build-sbf --tools-version v1.59)
+          (cd escrow && cargo build-sbf --tools-version v1.59 -- --locked)
+          (cd bench/probe && cargo build-sbf --tools-version v1.59 -- --locked)
           (cd vault-pinocchio && cargo build-sbf --tools-version v1.59)
           (cd vault-pinocchio && cargo build-sbf --tools-version v1.59 --features r2 --sbf-out-dir target/r2)
           for f in native anchor steel quasar; do
@@ -97,6 +99,8 @@ jobs:
           copy vault_rat vault-rat/src
           copy vault_token vault-token/src
           copy launchpad launchpad/rat/src
+          copy escrow escrow/src
+          copy probe bench/probe/src
           copy starter starter/template/src
           cd proofs && bazel build --disk_cache ~/bazel-disk --color=no --curses=no --show_progress_rate_limit=30 //programs/...
       - name: Prove the rules

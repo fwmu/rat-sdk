@@ -1,4 +1,5 @@
 //! Runs both vaults through the same cases in LiteSVM, checks they agree, prints compute units.
+mod escrow;
 mod frameworks;
 mod launchpad;
 mod tokens;
@@ -156,6 +157,7 @@ fn main() {
         println!("{}: 1500 random calls match the model ({ok} accepted, {no} refused)", so.trim_start_matches("../"));
     }); });
     tokens::run("../vault-token/target/deploy/vault_token.so");
+    escrow::run("../escrow/target/deploy/escrow.so", "probe/target/deploy/probe.so");
     frameworks::run();
     launchpad::run();
     println!("{differ} unexpected differences");

@@ -1,0 +1,43 @@
+//! Reads an instruction's data in order, without `unsafe` or counting offsets.
+use crate::{refuse, Address, ERR_DATA};
+
+/// What is left to read.
+pub struct Args<'a>(&'a [u8]);
+
+impl<'a> Args<'a> {
+    #[inline(always)]
+    pub fn new(data: &'a [u8]) -> Self {
+        Args(data)
+    }
+    /// The next `N` bytes.
+    #[inline(always)]
+    pub fn bytes<const N: usize>(&mut self) -> Result<&'a [u8; N], u64> {
+        if self.0.len() < N {
+            return Err(refuse(ERR_DATA));
+        }
+        let (now, rest) = self.0.split_at(N);
+        self.0 = rest;
+        now.try_into().map_err(|_| ERR_DATA)
+    }
+    #[inline(always)]
+    pub fn u8(&mut self) -> Result<u8, u64> {
+        Ok(self.bytes::<1>()?[0])
+    }
+    #[inline(always)]
+    pub fn u64(&mut self) -> Result<u64, u64> {
+        Ok(u64::from_le_bytes(*self.bytes()?))
+    }
+    #[inline(always)]
+    pub fn i64(&mut self) -> Result<i64, u64> {
+        Ok(i64::from_le_bytes(*self.bytes()?))
+    }
+    #[inline(always)]
+    pub fn address(&mut self) -> Result<&'a Address, u64> {
+        self.bytes()
+    }
+    /// Call this last. It refuses data that is longer than expected.
+    #[inline(always)]
+    pub fn end(self) -> Result<(), u64> {
+        if self.0.is_empty() { Ok(()) } else { Err(refuse(ERR_DATA)) }
+    }
+}

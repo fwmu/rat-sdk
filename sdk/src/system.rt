@@ -1,7 +1,7 @@
 //! The System program.
 use core::mem::MaybeUninit;
 
-use crate::{cpi::invoke_two, Account, Address};
+use crate::{cpi::invoke_two, sysvar::rent, Account, Address};
 
 pub const SYSTEM: Address = [0; 32];
 
@@ -41,4 +41,10 @@ pub fn create_account(
     data[12..20].copy_from_slice(&space.to_le_bytes());
     data[20..52].copy_from_slice(owner);
     invoke_two(&SYSTEM, (new, true, true), (payer, true, true), &data, signers)
+}
+
+/// `create_account` with the least lamports that an account of this size must keep.
+#[inline(always)]
+pub fn create(payer: &mut Account, new: &mut Account, space: u64, owner: &Address, signers: &[&[&[u8]]]) -> Result<(), u64> {
+    create_account(payer, new, rent(space)?, space, owner, signers)
 }

@@ -1,0 +1,102 @@
+//! Calls the parts of rat-sdk that the example programs don't, and logs what they return.
+#![dialect(Rust)]
+#![targets("x86_64-linux")]
+use rat_sdk::{instructions, log, pda, refuse, same, state, state::State, system, sysvar, token, Address, Args, Input, U64};
+
+state! {
+    struct Counter = 7 { owner: Address, count: U64 }
+}
+state! {
+    struct Other = 8 { owner: Address, count: U64 }
+}
+
+instructions! {
+    0 => clock_and_rent,
+    1 => addresses,
+    2 => open,
+    3 => add,
+    4 => read_as_other,
+    5 => shut,
+    6 => associated,
+    7 => burn,
+    8 => only_derive,
+    9 => only_hash,
+}
+
+fn clock_and_rent(input: Input<1>) -> Result<(), u64> {
+    let mut args = Args::new(input.data);
+    let space = args.u64()?;
+    args.end()?;
+    let now = sysvar::clock();
+    log::text("clock and rent");
+    log::event(&[&now.slot.to_le_bytes(), &now.time.to_le_bytes(), &now.epoch.to_le_bytes(), &sysvar::rent(space)?.to_le_bytes()]);
+    Ok(())
+}
+
+fn addresses(input: Input<1>) -> Result<(), u64> {
+    let user = input.accounts[0].key();
+    let (found, bump) = pda::find(&[b"counter", user], input.program)?;
+    let seeds: [&[u8]; 3] = [b"counter", user, &[bump]];
+    let (derived, hashed) = (pda::derive(&seeds, input.program)?, pda::hash(&seeds, input.program)?);
+    if !same(&found, &derived) || !same(&found, &hashed) { return Err(refuse(20)); }
+    if pda::hash(&[b"x" as &[u8]; 16], input.program).is_err() || pda::hash(&[b"x" as &[u8]; 17], input.program).is_ok() { return Err(refuse(21)); }
+    log::event(&[&found, &[bump]]);
+    Ok(())
+}
+
+fn open(input: Input<3>) -> Result<(), u64> {
+    let [mut user, mut counter, _system] = input.accounts;
+    let key = *user.key();
+    if counter.lamports() == 0 {
+        let bump = [Args::new(input.data).u8()?];
+        system::create(&mut user, &mut counter, Counter::SPACE, input.program, &[&[b"counter", &key, &bump]])?;
+    }
+    counter.store(input.program, Counter { owner: key, count: U64::new(5) })
+}
+
+fn add(input: Input<2>) -> Result<(), u64> {
+    let [_user, mut counter] = input.accounts;
+    let c = counter.load_mut::<Counter>(input.program)?;
+    c.count.set(c.count.get() + 1);
+    Ok(())
+}
+
+fn read_as_other(input: Input<2>) -> Result<(), u64> {
+    input.accounts[1].load::<Other>(input.program).map(|_| ())
+}
+
+fn shut(input: Input<2>) -> Result<(), u64> {
+    let [mut user, counter] = input.accounts;
+    if !same(&counter.load::<Counter>(input.program)?.owner, user.key()) { return Err(refuse(22)); }
+    counter.close(&mut user);
+    Ok(())
+}
+
+fn associated(input: Input<7>) -> Result<(), u64> {
+    let [mut payer, mut account, mut owner, mut mint, mut system, mut token, _associated] = input.accounts;
+    token::create_associated(&mut payer, &mut account, &mut owner, &mut mint, &mut system, &mut token)?;
+    let held = token::holding(&account)?;
+    if !same(held.authority, owner.key()) || !same(held.mint, mint.key()) || held.amount != 0 { return Err(refuse(23)); }
+    Ok(())
+}
+
+fn burn(input: Input<4>) -> Result<(), u64> {
+    let [mut from, mut mint, mut owner, _token] = input.accounts;
+    let before = token::coin(&mint)?;
+    token::burn(&mut from, &mut mint, &mut owner, 40, &[])?;
+    let after = token::coin(&mint)?;
+    if before.supply - after.supply != 40 || after.decimals != 6 { return Err(refuse(24)); }
+    Ok(())
+}
+
+fn only_derive(input: Input<1>) -> Result<(), u64> {
+    let made = pda::derive(&[b"counter", input.accounts[0].key(), input.data], input.program)?;
+    if made[0] == made[1] && made[2] == made[3] { return Err(refuse(25)); }
+    Ok(())
+}
+
+fn only_hash(input: Input<1>) -> Result<(), u64> {
+    let made = pda::hash(&[b"counter", input.accounts[0].key(), input.data], input.program)?;
+    if made[0] == made[1] && made[2] == made[3] { return Err(refuse(25)); }
+    Ok(())
+}

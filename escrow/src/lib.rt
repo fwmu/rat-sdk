@@ -1,0 +1,105 @@
+//! Swaps one coin for another between two people who don't trust each other. The maker locks
+//! tokens and says what they want for them. Anyone can take the offer until its time is up,
+//! and the maker can cancel it whenever nobody has.
+//!
+//! 0, make:   [maker, offer, vault, maker's tokens, mint, token program, system program]
+//!   the bumps of `offer` and `vault`, an id, the tokens to give, the tokens wanted, their mint, the last second
+//! 1, take:   [taker, maker, offer, vault, taker's tokens to get, taker's tokens to pay, maker's tokens to get, token program]
+//!   the most to pay, the least to get
+//! 2, cancel: [maker, offer, vault, maker's tokens, token program]
+//!
+//! `offer` is the address for ["offer", maker, id], and `vault` for ["vault", offer].
+#![dialect(Rust)]
+#![targets("x86_64-linux")]
+use rat_sdk::{instructions, refuse, same, state, state::State, system, sysvar, token, Account, Address, Args, Input, I64, U64};
+
+pub const NOT_SIGNED: u64 = 10;
+pub const WRONG_ACCOUNT: u64 = 11;
+pub const NOTHING: u64 = 12;
+pub const TOO_LATE: u64 = 13;
+pub const WORSE_PRICE: u64 = 14;
+
+state! {
+    struct Offer = 1 {
+        maker: Address,
+        vault: Address,
+        /// The coin that the maker wants, and how much of it.
+        mint: Address,
+        price: U64,
+        until: I64,
+        id: [u8; 8],
+        bump: [u8; 1],
+    }
+}
+
+instructions! {
+    0 => make,
+    1 => take,
+    2 => cancel,
+}
+
+fn make(input: Input<7>) -> Result<(), u64> {
+    let [mut maker, mut offer, mut vault, mut tokens, mut mint, _token, _system] = input.accounts;
+    let mut args = Args::new(input.data);
+    let (bump, vault_bump, id) = ([args.u8()?], [args.u8()?], *args.bytes::<8>()?);
+    let (give, price, wanted, until) = (args.u64()?, args.u64()?, *args.address()?, args.i64()?);
+    args.end()?;
+    if !maker.is_signer() { return Err(refuse(NOT_SIGNED)); }
+    if give == 0 || price == 0 { return Err(refuse(NOTHING)); }
+
+    let (maker_key, offer_key, vault_key) = (*maker.key(), *offer.key(), *vault.key());
+    // These fail unless the seeds give `offer` and `vault`.
+    system::create(&mut maker, &mut offer, Offer::SPACE, input.program, &[&[b"offer", &maker_key, &id, &bump]])?;
+    system::create(&mut maker, &mut vault, token::ACCOUNT_SPACE, &token::TOKEN, &[&[b"vault", &offer_key, &vault_bump]])?;
+    token::initialize_account(&mut vault, &mut mint, &offer_key)?;
+    token::transfer(&mut tokens, &mut vault, &mut maker, give, &[])?;
+    offer.store(input.program, Offer {
+        maker: maker_key,
+        vault: vault_key,
+        mint: wanted,
+        price: U64::new(price),
+        until: I64::new(until),
+        id,
+        bump,
+    })
+}
+
+fn take(input: Input<8>) -> Result<(), u64> {
+    let [mut taker, mut maker, offer, mut vault, mut taker_gets, mut taker_pays, mut maker_gets, _token] = input.accounts;
+    let mut args = Args::new(input.data);
+    let (most, least) = (args.u64()?, args.u64()?);
+    args.end()?;
+    if !taker.is_signer() { return Err(refuse(NOT_SIGNED)); }
+
+    let deal = *offer.load::<Offer>(input.program)?;
+    if !same(&deal.maker, maker.key()) || !same(&deal.vault, vault.key()) { return Err(refuse(WRONG_ACCOUNT)); }
+    let paid = token::holding(&maker_gets)?;
+    if !same(paid.authority, &deal.maker) || !same(paid.mint, &deal.mint) { return Err(refuse(WRONG_ACCOUNT)); }
+    if sysvar::clock().time > deal.until.get() { return Err(refuse(TOO_LATE)); }
+    // The maker can cancel and make another offer at the same address, so the taker says what they agreed to.
+    if deal.price.get() > most || token::holding(&vault)?.amount < least { return Err(refuse(WORSE_PRICE)); }
+
+    token::transfer(&mut taker_pays, &mut maker_gets, &mut taker, deal.price.get(), &[])?;
+    finish(deal, offer, &mut vault, &mut taker_gets, &mut maker)
+}
+
+fn cancel(input: Input<5>) -> Result<(), u64> {
+    let [mut maker, offer, mut vault, mut tokens, _token] = input.accounts;
+    Args::new(input.data).end()?;
+    if !maker.is_signer() { return Err(refuse(NOT_SIGNED)); }
+    let deal = *offer.load::<Offer>(input.program)?;
+    if !same(&deal.maker, maker.key()) || !same(&deal.vault, vault.key()) { return Err(refuse(WRONG_ACCOUNT)); }
+    finish(deal, offer, &mut vault, &mut tokens, &mut maker)
+}
+
+/// Sends what the vault holds to `to`, then deletes the vault and the offer. The maker paid for both.
+#[inline(always)]
+fn finish(deal: Offer, mut offer: Account, vault: &mut Account, to: &mut Account, maker: &mut Account) -> Result<(), u64> {
+    let seeds: [&[u8]; 4] = [b"offer", &deal.maker, &deal.id, &deal.bump];
+    // All of it, since a vault that someone sent more tokens to couldn't be closed otherwise.
+    let amount = token::holding(vault)?.amount;
+    token::transfer(vault, to, &mut offer, amount, &[&seeds])?;
+    token::close(vault, maker, &mut offer, &[&seeds])?;
+    offer.close(maker);
+    Ok(())
+}

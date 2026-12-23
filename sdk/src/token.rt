@@ -1,7 +1,7 @@
 //! The SPL Token program. Token-2022 is not supported.
 use core::mem::MaybeUninit;
 
-use crate::{cpi::{invoke, invoke_three, invoke_two}, Account, Address};
+use crate::{cpi::{invoke, invoke_three, invoke_two}, refuse, same, system::SYSTEM, Account, Address, ERR_TOKEN};
 
 /// TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA
 pub const TOKEN: Address = [
@@ -31,7 +31,46 @@ impl Amount {
     }
 }
 
-/// Who may move the tokens of `account`, or `None` if it isn't a token account.
+/// What a token account holds.
+pub struct Holding<'a> {
+    pub mint: &'a Address,
+    /// Who may move the tokens.
+    pub authority: &'a Address,
+    pub amount: u64,
+}
+
+/// Reads a token account. It's an error if it isn't one, or if it's frozen.
+#[inline(always)]
+pub fn holding(account: &Account) -> Result<Holding<'_>, u64> {
+    let data = account.data();
+    if !same(account.owner(), &TOKEN) || data.len() != 165 || data[108] != 1 {
+        return Err(refuse(ERR_TOKEN));
+    }
+    Ok(Holding { mint: part(data, 0)?, authority: part(data, 32)?, amount: u64::from_le_bytes(*part(data, 64)?) })
+}
+
+/// What a mint says about its coin.
+pub struct Coin {
+    pub supply: u64,
+    pub decimals: u8,
+}
+
+/// Reads a mint. It's an error if it isn't one.
+#[inline(always)]
+pub fn coin(mint: &Account) -> Result<Coin, u64> {
+    let data = mint.data();
+    if !same(mint.owner(), &TOKEN) || data.len() != 82 || data[45] != 1 {
+        return Err(refuse(ERR_TOKEN));
+    }
+    Ok(Coin { supply: u64::from_le_bytes(*part(data, 36)?), decimals: data[44] })
+}
+
+#[inline(always)]
+fn part<const N: usize>(data: &[u8], at: usize) -> Result<&[u8; N], u64> {
+    data[at..at + N].try_into().map_err(|_| ERR_TOKEN)
+}
+
+/// Who may move the tokens of `account`, or `None` if it isn't a token account or it's frozen.
 #[inline(always)]
 pub fn authority(account: &Account) -> Option<&Address> {
     let data = account.data();
@@ -92,4 +131,50 @@ pub fn mint_to(
 #[inline(always)]
 pub fn end_minting(mint: &mut Account, authority: &mut Account, signers: &[&[&[u8]]]) -> Result<(), u64> {
     invoke_two(&TOKEN, (mint, true, false), (authority, false, true), &[6, 0, 0], signers)
+}
+
+/// Destroys tokens of `from`. `authority` signs, or `signers` holds its seeds if it's this program's.
+#[inline(always)]
+pub fn burn(
+    from: &mut Account,
+    mint: &mut Account,
+    authority: &mut Account,
+    amount: u64,
+    signers: &[&[&[u8]]],
+) -> Result<(), u64> {
+    let data = Amount::new(8, amount);
+    invoke_three(&TOKEN, (from, true, false), (mint, true, false), (authority, false, true), data.bytes(), signers)
+}
+
+/// Deletes a token account that holds no tokens, and gives its lamports to `to`.
+/// `authority` signs, as for `burn`. Anyone can send tokens to an account, so move all that
+/// `holding` finds there first.
+#[inline(always)]
+pub fn close(account: &mut Account, to: &mut Account, authority: &mut Account, signers: &[&[&[u8]]]) -> Result<(), u64> {
+    invoke_three(&TOKEN, (account, true, false), (to, true, false), (authority, false, true), &[9], signers)
+}
+
+/// ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL
+pub const ASSOCIATED: Address = [
+    140, 151, 37, 143, 78, 36, 137, 241, 187, 61, 16, 41, 20, 142, 13, 131, 11, 90, 19, 153, 218, 255, 16, 132, 4,
+    142, 123, 216, 219, 233, 248, 89,
+];
+
+/// Makes the token account that wallets use for `owner` and `mint`, or does nothing if it exists.
+/// It's an error if `account` isn't at that address. `payer` signs.
+#[inline(always)]
+pub fn create_associated(
+    payer: &mut Account,
+    account: &mut Account,
+    owner: &mut Account,
+    mint: &mut Account,
+    system: &mut Account,
+    token: &mut Account,
+) -> Result<(), u64> {
+    // The callee is given these, so it must be the real ones that it is given.
+    if !same(system.key(), &SYSTEM) || !same(token.key(), &TOKEN) {
+        return Err(refuse(ERR_TOKEN));
+    }
+    let read = (false, false);
+    invoke(&ASSOCIATED, [payer, account, owner, mint, system, token], [(true, true), (true, false), read, read, read, read], &[1], &[])
 }

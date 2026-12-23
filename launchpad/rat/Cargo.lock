@@ -12,11 +12,11 @@ dependencies = [
 
 [[package]]
 name = "rat-build"
-version = "0.0.2"
+version = "0.1.0"
 
 [[package]]
 name = "rat-sdk"
-version = "0.0.2"
+version = "0.1.0"
 dependencies = [
  "rat-build",
 ]

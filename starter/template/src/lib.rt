@@ -1,23 +1,22 @@
 //! Sends lamports from one account to another.
-//!
-//! accounts: [from, to, system program]. data: the lamports, as a little-endian u64.
 #![dialect(Rust)]
 #![targets("x86_64-linux")]
-use rat_sdk::{parse_listed, refuse, system};
+use rat_sdk::{instructions, refuse, system, Args, Input};
 
 const NOT_SIGNED: u64 = 10;
-const BAD_DATA: u64 = 11;
 
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn entrypoint(input: *mut u8, data: *const u8) -> u64 {
+// The first byte of the data picks the instruction.
+instructions! {
+    0 => send,
+}
+
+/// accounts: [from, to, system program]. data: the lamports.
+fn send(input: Input<3>) -> Result<(), u64> {
     // Exactly three accounts, none of them repeated.
-    match parse_listed::<3>(input, data) {
-        Ok(i) => {
-            let [mut from, mut to, _system] = i.accounts;
-            if !from.is_signer() { return refuse(NOT_SIGNED); }
-            let Ok(lamports) = i.data.try_into() else { return refuse(BAD_DATA) };
-            system::transfer(&mut from, &mut to, u64::from_le_bytes(lamports)).err().unwrap_or(0)
-        }
-        Err(e) => e,
-    }
+    let [mut from, mut to, _system] = input.accounts;
+    let mut args = Args::new(input.data);
+    let lamports = args.u64()?;
+    args.end()?;
+    if !from.is_signer() { return Err(refuse(NOT_SIGNED)); }
+    system::transfer(&mut from, &mut to, lamports)
 }

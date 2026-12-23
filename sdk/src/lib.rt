@@ -2,14 +2,20 @@
 #![dialect(Rust)]
 #![targets("x86_64-linux")]
 
+pub mod args;
 pub mod cpi;
 pub mod input;
+pub mod log;
 pub mod pda;
+pub mod state;
 pub mod system;
+pub mod sysvar;
 pub mod token;
 mod walk;
 
-pub use input::{parse, parse_listed, Account, Input};
+pub use args::Args;
+pub use input::{instruction, parse, parse_listed, Account, Input};
+pub use state::{I64, U64};
 
 pub type Address = [u8; 32];
 
@@ -32,3 +38,43 @@ pub fn same(a: &Address, b: &Address) -> bool {
 
 pub const ERR_ACCOUNTS: u64 = 1;
 pub const ERR_DUPLICATE: u64 = 2;
+/// Another program owns the account.
+pub const ERR_OWNER: u64 = 3;
+/// The account holds something else.
+pub const ERR_STATE: u64 = 4;
+/// The instruction's data is too short, too long or for no instruction here.
+pub const ERR_DATA: u64 = 5;
+/// It isn't a token account, or not one that can be used.
+pub const ERR_TOKEN: u64 = 6;
+pub const ERR_RENT: u64 = 7;
+/// More than 16 seeds.
+pub const ERR_SEEDS: u64 = 8;
+
+/// The program's entrypoint. The first byte of the data picks the function, and that
+/// function's `Input<N>` says how many accounts it takes. `Input::data` is what follows the byte.
+///
+/// ```ignore
+/// instructions! {
+///     0 => open,
+///     1 => close,
+/// }
+/// fn open(input: Input<3>) -> Result<(), u64> { .. }
+/// ```
+#[macro_export]
+macro_rules! instructions {
+    ($($tag:literal => $run:path),* $(,)?) => {
+        /// # Safety
+        /// Only the runtime may call it.
+        #[unsafe(no_mangle)]
+        pub unsafe extern "C" fn entrypoint(input: *mut u8, data: *const u8) -> u64 {
+            // The runtime puts the data's length just before it.
+            if unsafe { *(data.sub(8) as *const u64) } == 0 {
+                return $crate::refuse($crate::ERR_DATA);
+            }
+            match unsafe { *data } {
+                $($tag => unsafe { $crate::instruction(input, data, $run) },)*
+                _ => $crate::refuse($crate::ERR_DATA),
+            }
+        }
+    };
+}

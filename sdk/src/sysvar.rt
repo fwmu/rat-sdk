@@ -1,0 +1,52 @@
+//! What the runtime knows: the time, and what rent costs.
+use core::mem::MaybeUninit;
+
+use crate::{refuse, ERR_RENT};
+
+#[repr(C)]
+pub struct Clock {
+    pub slot: u64,
+    pub epoch_start: i64,
+    pub epoch: u64,
+    pub leader_schedule_epoch: u64,
+    /// Seconds since 1970, as the validators estimate it. It can be off by some seconds.
+    pub time: i64,
+}
+
+#[repr(C)]
+struct Rent {
+    per_byte: u64,
+    /// The bits of an `f64`.
+    years: u64,
+    _burn: u64,
+}
+
+unsafe extern "C" {
+    fn sol_get_clock_sysvar(out: *mut Clock) -> u64;
+    fn sol_get_rent_sysvar(out: *mut Rent) -> u64;
+}
+
+#[inline(always)]
+pub fn clock() -> Clock {
+    let mut out = MaybeUninit::uninit();
+    // It fills in every field, and fails only for memory that isn't ours.
+    unsafe {
+        sol_get_clock_sysvar(out.as_mut_ptr());
+        out.assume_init()
+    }
+}
+
+/// The lamports that an account with `space` bytes must keep.
+#[inline(always)]
+pub fn rent(space: u64) -> Result<u64, u64> {
+    let mut rent = Rent { per_byte: 0, years: 0, _burn: 0 };
+    unsafe { sol_get_rent_sysvar(&mut rent) };
+    // Solana has only used 2.0, and 1.0 with a price that includes it. Other numbers would
+    // need floating point, which is slow here.
+    let years = match rent.years {
+        0x4000_0000_0000_0000 => 2,
+        0x3ff0_0000_0000_0000 => 1,
+        _ => return Err(refuse(ERR_RENT)),
+    };
+    space.checked_add(128).and_then(|n| n.checked_mul(rent.per_byte * years)).ok_or_else(|| refuse(ERR_RENT))
+}

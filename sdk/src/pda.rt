@@ -1,9 +1,13 @@
 //! Addresses that only this program can sign for.
-use crate::Address;
+use core::mem::MaybeUninit;
+
+use crate::{refuse, Address, ERR_SEEDS};
 
 #[allow(improper_ctypes)] // The runtime reads `&[T]` as a pointer and a length.
 unsafe extern "C" {
     fn sol_create_program_address(s: *const &[u8], n: u64, program: *const Address, out: *mut Address) -> u64;
+    fn sol_try_find_program_address(s: *const &[u8], n: u64, program: *const Address, out: *mut Address, bump: *mut u8) -> u64;
+    fn sol_sha256(parts: *const &[u8], n: u64, out: *mut Address) -> u64;
 }
 
 /// The address for these seeds, the last of which is the bump.
@@ -17,4 +21,39 @@ pub fn derive(seeds: &[&[u8]], program: &Address) -> Result<Address, u64> {
         0 => Ok(out),
         e => Err(e),
     }
+}
+
+/// Finds the address and bump that `find_program_address` gives for these seeds, without a bump.
+///
+/// It costs 1,500 compute units for each bump it tries. Pass the bump to the program and use
+/// `derive` where any valid bump will do, or `hash` for an account that already exists.
+#[inline(always)]
+pub fn find(seeds: &[&[u8]], program: &Address) -> Result<(Address, u8), u64> {
+    let (mut out, mut bump) = ([0; 32], 0);
+    match unsafe { sol_try_find_program_address(seeds.as_ptr(), seeds.len() as u64, program, &mut out, &mut bump) } {
+        0 => Ok((out, bump)),
+        e => Err(e),
+    }
+}
+
+/// `derive` for about an eighth of the compute units. It doesn't check that the address is a
+/// valid one for a program, so **only compare it with an account that this program owns**.
+/// Such an account can only have been made with its seeds, which the runtime checked then.
+#[inline(always)]
+pub fn hash(seeds: &[&[u8]], program: &Address) -> Result<Address, u64> {
+    if seeds.len() > 16 {
+        return Err(refuse(ERR_SEEDS));
+    }
+    let mut parts = [const { MaybeUninit::<&[u8]>::uninit() }; 18];
+    let mut i = 0;
+    while i < seeds.len() {
+        parts[i] = MaybeUninit::new(seeds[i]);
+        i += 1;
+    }
+    parts[i] = MaybeUninit::new(program);
+    parts[i + 1] = MaybeUninit::new(b"ProgramDerivedAddress");
+    let mut out = [0; 32];
+    // The first `i + 2` parts are filled in.
+    unsafe { sol_sha256(parts.as_ptr() as *const &[u8], i as u64 + 2, &mut out) };
+    Ok(out)
 }

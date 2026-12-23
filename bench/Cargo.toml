@@ -10,6 +10,7 @@ opt-level = 1
 [dependencies]
 litesvm = "0.18.3"
 solana-account = "4"
+solana-clock = "3"
 solana-instruction = "3"
 solana-keypair = "3"
 solana-message = "4"

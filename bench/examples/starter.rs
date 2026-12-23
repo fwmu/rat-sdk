@@ -17,7 +17,7 @@ fn main() {
     let mut send = |signed: bool, to: Pubkey, data: &[u8]| {
         let system = Pubkey::default();
         let accounts = vec![AccountMeta::new(from.pubkey(), signed), AccountMeta::new(to, false), AccountMeta::new_readonly(system, false)];
-        let message = Message::new(&[Instruction { program_id: id, accounts, data: data.to_vec() }], Some(&payer.pubkey()));
+        let message = Message::new(&[Instruction { program_id: id, accounts, data: [&[0], data].concat() }], Some(&payer.pubkey()));
         let keys: Vec<&Keypair> = if signed { vec![&payer, &from] } else { vec![&payer] };
         let done = svm.send_transaction(Transaction::new(&keys, message, svm.latest_blockhash()));
         svm.expire_blockhash();
@@ -27,7 +27,7 @@ fn main() {
     let (sent, balance) = send(true, to, &amount);
     println!("sent for {} compute units", sent.unwrap());
     assert_eq!(balance, 5_000_000);
-    for (signed, to, data, code) in [(false, to, &amount[..], 10), (true, to, &amount[..7], 11), (true, from.pubkey(), &amount[..], 2)] {
+    for (signed, to, data, code) in [(false, to, &amount[..], 10), (true, to, &amount[..7], 5), (true, from.pubkey(), &amount[..], 2)] {
         let error = send(signed, to, data).0.unwrap_err();
         assert!(error.contains(&format!("Custom({code})")), "{error}");
     }

@@ -141,3 +141,96 @@ fn listed_refuses_other_counts_and_repeats() {
         }
     }
 }
+
+mod program {
+    use rat_sdk::{instructions, refuse, state, state::State, Address, Args, Input, I64, U64};
+
+    state! {
+        /// Something to store.
+        pub struct Note = 3 { owner: Address, count: U64, when: I64, tag: [u8; 3] }
+    }
+    state! {
+        pub struct Other = 4 { owner: Address, count: U64, when: I64, tag: [u8; 3] }
+    }
+    instructions! {
+        0 => write,
+        1 => change,
+        2 => delete,
+        3 => as_other,
+    }
+
+    fn write(input: Input<2>) -> Result<(), u64> {
+        let [user, mut note] = input.accounts;
+        let mut args = Args::new(input.data);
+        let (count, when, tag) = (args.u64()?, args.i64()?, *args.bytes()?);
+        args.end()?;
+        assert_eq!(Note::SPACE, 52);
+        note.store(input.program, Note { owner: *user.key(), count: U64::new(count), when: I64::new(when), tag })
+    }
+    fn change(input: Input<2>) -> Result<(), u64> {
+        let [user, mut note] = input.accounts;
+        let n = note.load_mut::<Note>(input.program)?;
+        if n.owner != *user.key() { return Err(refuse(10)); }
+        n.count.set(n.count.get() + 1);
+        n.when.set(-n.when.get());
+        Ok(())
+    }
+    fn delete(input: Input<2>) -> Result<(), u64> {
+        let [mut user, note] = input.accounts;
+        note.load::<Note>(input.program)?;
+        note.close(&mut user);
+        Ok(())
+    }
+    fn as_other(input: Input<2>) -> Result<(), u64> {
+        input.accounts[1].load::<Other>(input.program).map(|_| ())
+    }
+}
+
+/// Runs `program` on these accounts, and puts what it changed back into them.
+fn call(accounts: &mut [Acc], ix: &[u8], id: &[u8; 32]) -> u64 {
+    let mut b = serialize(accounts, ix, id);
+    let (at, s) = (data_start(accounts), starts(accounts));
+    list(&mut b, at + ix.len() + 32, &s);
+    let p = b.as_mut_ptr() as *mut u8;
+    let done = unsafe { program::entrypoint(p, p.add(at)) };
+    let bytes: Vec<u8> = b.iter().flat_map(|w| w.to_ne_bytes()).collect();
+    for (a, s) in accounts.iter_mut().zip(s) {
+        let len = u64::from_le_bytes(bytes[s + 80..s + 88].try_into().unwrap()) as usize;
+        a.owner = bytes[s + 40..s + 72].try_into().unwrap();
+        a.lamports = u64::from_le_bytes(bytes[s + 72..s + 80].try_into().unwrap());
+        a.data = bytes[s + 88..s + 88 + len].to_vec();
+    }
+    done
+}
+
+#[test]
+fn stores_loads_and_closes() {
+    let id = [9; 32];
+    let new = |key: u8, owner, space| Acc { flags: [true; 3], key: [key; 32], owner, lamports: 50, data: vec![0; space] };
+    let write = [&[0][..], &41u64.to_le_bytes(), &(-5i64).to_le_bytes(), b"abc"].concat();
+    let mut a = [new(1, [0; 32], 0), new(2, id, 52)];
+
+    assert_eq!(call(&mut a, &[], &id), rat_sdk::ERR_DATA);
+    assert_eq!(call(&mut a, &[9], &id), rat_sdk::ERR_DATA);
+    for n in 1..write.len() {
+        assert_eq!(call(&mut a, &write[..n], &id), rat_sdk::ERR_DATA);
+    }
+    assert_eq!(call(&mut a, &[&write[..], &[0]].concat(), &id), rat_sdk::ERR_DATA);
+    assert_eq!(call(&mut a, &[1], &id), rat_sdk::ERR_STATE, "it's still empty");
+    assert_eq!(a[1].data, [0; 52]);
+
+    assert_eq!(call(&mut a, &write, &id), 0);
+    assert_eq!(a[1].data, [&[3][..], &[1; 32], &write[1..]].concat());
+    assert_eq!(call(&mut a, &write, &id), rat_sdk::ERR_STATE, "it's already set up");
+    assert_eq!(call(&mut a, &[1], &id), 0);
+    assert_eq!((&a[1].data[33..41], &a[1].data[41..49]), (&42u64.to_le_bytes()[..], &5i64.to_le_bytes()[..]));
+    assert_eq!(call(&mut a, &[3], &id), rat_sdk::ERR_STATE, "another kind of the same size");
+    assert_eq!(call(&mut a, &[1], &[8; 32]), rat_sdk::ERR_OWNER);
+
+    for space in [0, 1, 51, 53] {
+        assert_eq!(call(&mut [new(1, id, 0), new(2, id, space)], &write, &id), rat_sdk::ERR_STATE);
+    }
+    assert_eq!(call(&mut a, &[2], &id), 0);
+    assert_eq!((a[0].lamports, a[1].lamports, a[1].owner, a[1].data.len()), (100, 0, [0; 32], 0));
+    assert_eq!(call(&mut a, &[1], &id), rat_sdk::ERR_OWNER, "it's gone");
+}

@@ -1,0 +1,141 @@
+//! What a program stores in its own accounts, declared with `state!` and read without `unsafe`.
+//!
+//! An account holds one byte that says which kind of state it is, then the fields.
+use core::mem::{align_of, size_of};
+
+use crate::{refuse, same, Account, Address, ERR_OWNER, ERR_STATE};
+
+/// A type for which any bytes are a value, and that can start at any address.
+///
+/// # Safety
+/// Both of those must be true, and it must have no padding.
+pub unsafe trait Plain: Copy {}
+unsafe impl Plain for u8 {}
+unsafe impl<const N: usize> Plain for [u8; N] {}
+unsafe impl Plain for U64 {}
+unsafe impl Plain for I64 {}
+
+/// A `u64` in an account.
+#[derive(Clone, Copy)]
+#[repr(transparent)]
+pub struct U64([u8; 8]);
+
+impl U64 {
+    #[inline(always)]
+    pub fn new(value: u64) -> Self {
+        U64(value.to_le_bytes())
+    }
+    #[inline(always)]
+    pub fn get(&self) -> u64 {
+        u64::from_le_bytes(self.0)
+    }
+    #[inline(always)]
+    pub fn set(&mut self, value: u64) {
+        self.0 = value.to_le_bytes();
+    }
+}
+
+/// An `i64` in an account, such as a time.
+#[derive(Clone, Copy)]
+#[repr(transparent)]
+pub struct I64([u8; 8]);
+
+impl I64 {
+    #[inline(always)]
+    pub fn new(value: i64) -> Self {
+        I64(value.to_le_bytes())
+    }
+    #[inline(always)]
+    pub fn get(&self) -> i64 {
+        i64::from_le_bytes(self.0)
+    }
+    #[inline(always)]
+    pub fn set(&mut self, value: i64) {
+        self.0 = value.to_le_bytes();
+    }
+}
+
+/// Use `state!` instead of implementing this.
+///
+/// # Safety
+/// It must be `repr(C)` with only `Plain` fields, and `KIND` must not be 0.
+pub unsafe trait State: Copy {
+    const KIND: u8;
+    /// How many bytes an account needs to hold it.
+    const SPACE: u64 = 1 + size_of::<Self>() as u64;
+}
+
+impl Account {
+    /// The state in this account. It's an error unless `program` owns the account and it
+    /// holds this kind of state.
+    #[inline(always)]
+    pub fn load<T: State>(&self, program: &Address) -> Result<&T, u64> {
+        self.holds::<T>(program, T::KIND)?;
+        // `State` says that any bytes are a `T`, at any address, and `holds` checked the length.
+        Ok(unsafe { &*(self.data().as_ptr().add(1) as *const T) })
+    }
+
+    /// `load`, to change it.
+    #[inline(always)]
+    pub fn load_mut<T: State>(&mut self, program: &Address) -> Result<&mut T, u64> {
+        self.holds::<T>(program, T::KIND)?;
+        Ok(unsafe { &mut *(self.data_mut().as_mut_ptr().add(1) as *mut T) })
+    }
+
+    /// Fills in a new account. It's an error if it already holds something, so nobody can
+    /// set it up twice.
+    #[inline(always)]
+    pub fn store<T: State>(&mut self, program: &Address, value: T) -> Result<(), u64> {
+        self.holds::<T>(program, 0)?;
+        let data = self.data_mut().as_mut_ptr();
+        unsafe {
+            *data = T::KIND;
+            *(data.add(1) as *mut T) = value;
+        }
+        Ok(())
+    }
+
+    #[inline(always)]
+    fn holds<T: State>(&self, program: &Address, kind: u8) -> Result<(), u64> {
+        if !same(self.owner(), program) {
+            return Err(refuse(ERR_OWNER));
+        }
+        let data = self.data();
+        if align_of::<T>() != 1 || data.len() as u64 != T::SPACE || data[0] != kind {
+            return Err(refuse(ERR_STATE));
+        }
+        Ok(())
+    }
+}
+
+/// Declares what an account stores. The number tells kinds apart, so give each its own, from 1.
+///
+/// ```ignore
+/// state! {
+///     pub struct Counter = 1 {
+///         owner: Address,
+///         count: U64,
+///     }
+/// }
+/// ```
+#[macro_export]
+macro_rules! state {
+    ($(#[$about:meta])* $sees:vis struct $name:ident = $kind:literal {
+        $($(#[$note:meta])* $field:ident: $type:ty),* $(,)?
+    }) => {
+        $(#[$about])*
+        #[derive(Clone, Copy)]
+        #[repr(C)]
+        $sees struct $name {
+            $($(#[$note])* pub $field: $type),*
+        }
+        const _: () = {
+            const fn plain<T: $crate::state::Plain>() {}
+            $(plain::<$type>();)*
+            assert!($kind != 0, "0 means that an account is empty");
+        };
+        unsafe impl $crate::state::State for $name {
+            const KIND: u8 = $kind;
+        }
+    };
+}

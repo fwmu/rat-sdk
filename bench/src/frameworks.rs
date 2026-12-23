@@ -6,7 +6,7 @@ use super::*;
 fn all() -> [(&'static str, &'static str, &'static str, Shape); 7] {
     let fixed = |len| Shape { id: Some(Pubkey::from_str_const("33333333333333333333333333333333333333333333")), len, balance: len - 8 };
     [
-        ("rat-sdk", "0.0.2", "../vault-rat/target/deploy/vault_rat.so", PLAIN),
+        ("rat-sdk", "0.1.0", "../vault-rat/target/deploy/vault_rat.so", PLAIN),
         ("Pinocchio, r2", "0.12.0", "../vault-pinocchio/target/r2/vault_pinocchio.so", PLAIN),
         ("Pinocchio", "0.12.0", "../vault-pinocchio/target/deploy/vault_pinocchio.so", PLAIN),
         ("Quasar", "b0de7db", "../frameworks/quasar/target/deploy/vault_quasar.so", fixed(41)),
