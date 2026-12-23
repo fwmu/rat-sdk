@@ -52,13 +52,16 @@ That is a whole program. It has no `unsafe` code, and these are refused before y
 | `Args` | Reads numbers and addresses from the instruction's data, and refuses data of the wrong length |
 | `Account::close` | Deletes an account and returns its lamports. The account can't be used afterwards, or the code doesn't compile. |
 | `system` | Transfers lamports and creates accounts, with the exact rent if you use `create` |
-| `token` | Reads token accounts and mints. Creates, mints, transfers, burns and closes. Makes associated accounts. Token-2022 isn't supported. |
+| `token` | Reads token accounts and mints. Creates, mints, transfers, burns and closes. Makes associated accounts. For SPL Token only. |
+| `tokens` | The same for both SPL Token and Token-2022. It refuses coins with [extensions](sdk/src/extensions.rt) that can take a fee, run another program, freeze or take tokens, or change a balance. |
 | `pda` | Finds and checks program addresses |
 | `sysvar` | The time, and what rent costs |
 | `log` | Writes text and events to the log |
 | `cpi` | Calls any program, with signer seeds |
 | `refuse` | Returns an error code without slowing down the calls that succeed |
-| `parse_listed`, `parse` | What `instructions!` uses to read accounts, if you write your own entrypoint. `parse_listed` and `instructions!` need [SIMD-0449](https://github.com/anza-xyz/pinocchio/releases/tag/pinocchio%40v0.12.0), which is live on mainnet. |
+| `parse_listed`, `parse` | What `instructions!` uses to read accounts, if you write your own entrypoint. `parse_listed` and `instructions!` need [SIMD-0449](https://github.com/anza-xyz/pinocchio/releases/tag/pinocchio%40v0.12.0), which is live on mainnet and devnet. |
+
+An old `solana-test-validator`, such as 3.0, doesn't have what `instructions!` needs, and every call there fails with an access violation. CI uses 4.5. LiteSVM works too.
 
 For a program that does real work, read [`escrow`](escrow/src/lib.rt). Two people swap coins without trusting each other, with a time limit. It has no `unsafe` code either, and [refuses 26 attacks](bench/src/escrow.rs).
 
@@ -140,15 +143,17 @@ Rattle checks these on each push.
   - The curve's SOL times its tokens never falls, and nothing in the calculation overflows.
   - The new amounts match what moved, and the buyer's or seller's limit is kept.
   - A sale never takes the curve below the SOL it started with. While that product is at least its starting value, a sale is never refused because the curve is short of SOL.
+- **[The escrow's checks](proofs/escrow/src/lib.rt)**: they pass only if the maker signed and both amounts are more than zero, if both accounts are the ones in the offer, and if it isn't too late and the taker pays no more and gets no less than they said.
+- **[Which Token-2022 coins are refused](proofs/extensions/src/lib.rt)**: `tokens` accepts a mint only if every extension in its list is metadata or a group. This assumes that Token-2022 lists them [as described here](proofs/extensions/specs/Lib.antt).
 
-CI also breaks this code on purpose in twelve ways and checks that Rattle refuses each one.
+CI also breaks this code on purpose in seventeen ways and checks that Rattle refuses each one.
 
 ## What is trusted or only tested
 
-- **A few tiny functions**: `byte` and `word` in [`walk.rt`](sdk/src/walk.rt), and `equal`, `zero` and `refuse` in [`checks.rt`](vault-rat/src/checks.rt). The proofs use simple versions of them. [`same.py`](proofs/same.py) checks that everything else in the proven functions is the same code that ships.
+- **A few tiny functions**: `byte` and `word` in [`walk.rt`](sdk/src/walk.rt), `equal` and `zero` in [`checks.rt`](vault-rat/src/checks.rt), and `refuse` and `same` in [`lib.rt`](sdk/src/lib.rt). The proofs use simple versions of them. [`same.py`](proofs/same.py) checks that everything else in the proven functions is the same code that ships.
 - **The rest of the unsafe code**: turning those places into accounts, reading the instruction data and program ID after them, account fields, and calls into other programs. The reader is tested with random inputs and under Miri. The calls are tested in LiteSVM.
 - **`instructions!`, `state!`, `Args` and `close`.** They are tested, also under Miri. The clock, rent, logs, addresses and token functions are checked against LiteSVM's own answers.
-- **How the vaults use their checks**, such as running them in the right order, and all of the token vault's and the escrow's own checks. For the launchpad, everything but its price rules: who may trade, and moving the SOL and tokens. These are tested against attacks in [`bench`](bench/src).
+- **How the vaults and the escrow use their checks**, such as running them in the right order, and all of the token vault's own checks. For the launchpad, everything but its price rules: who may trade, and moving the SOL and tokens. These are tested against attacks in [`bench`](bench/src).
 - **The Solana bytecode.** `rat-build` and Solana's Rust compiler make the programs, and no proof here covers them.
 - **The Rattle compiler in CI** is an unofficial prebuilt one, pinned by its hash.
 

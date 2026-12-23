@@ -86,6 +86,8 @@ pre { margin: 0; padding: 18px 20px; overflow-x: auto; border: 1px solid var(--l
 <li>Our vault’s checks only pass if the user signed, the program holds the vault, and the vault is theirs or, to open it, empty.</li>
 <li>Our vault’s money rules never allow more than the balance out, and the balance afterwards is exact.</li>
 <li>Our launchpad’s price rules never let a trade lower the curve’s SOL times its tokens, and a sale never takes it below the SOL it started with.</li>
+<li>Our escrow’s checks never let a taker pay more or get less than they agreed to, or take an offer after its time is up.</li>
+<li>Token-2022 coins are refused if any extension does more than describe the coin.</li>
 </ul>
 
 <h2>Only tested, or trusted</h2>

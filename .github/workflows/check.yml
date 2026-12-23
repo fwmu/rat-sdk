@@ -59,6 +59,32 @@ jobs:
           path: |
             bench/results.json
             bench/launchpad.json
+  network:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/solana
+            ~/.local/share/solana
+          key: network-4.5.0-1.59
+      - run: |
+          [ -x ~/.local/share/solana/install/active_release/bin/solana-test-validator ] ||
+            sh -c "$(curl -sSfL https://release.anza.xyz/v4.5.0/install)"
+          echo "$HOME/.local/share/solana/install/active_release/bin" >> "$GITHUB_PATH"
+      - run: cd escrow && cargo build-sbf --tools-version v1.59 -- --locked
+      - name: A swap on a real validator
+        run: |
+          solana-keygen new --no-bip39-passphrase --silent -o /tmp/payer.json
+          program=$(solana-keygen new --no-bip39-passphrase -o /tmp/program.json | sed -n 's/^pubkey: //p')
+          solana-test-validator --ledger /tmp/ledger --quiet --mint "$(solana-keygen pubkey /tmp/payer.json)" \
+            --bpf-program "$program" escrow/target/deploy/escrow.so > /tmp/validator.log 2>&1 &
+          for i in $(seq 60); do curl -s localhost:8899/health | grep -q ok && break; sleep 1; done
+          cd bench/client && npm ci --no-audit --no-fund
+          npm run swap -- "$program" /tmp/payer.json http://localhost:8899 ws://localhost:8900 || { tail -20 /tmp/validator.log; exit 1; }
+
   parser:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -140,7 +166,7 @@ jobs:
           # The counterexample is an address equal to the one before it.
           broken walk listed 's/at <= last/at < last/' '.*the goal fails, at .known.loop-i.last. = 0, .known.word-at.result. = 0'
   site:
-    needs: [vaults, parser, miri, proofs]
+    needs: [vaults, network, parser, miri, proofs]
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
