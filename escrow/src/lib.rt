@@ -2,12 +2,6 @@
 //! tokens and says what they want for them. Anyone can take the offer until its time is up,
 //! and the maker can cancel it whenever nobody has.
 //!
-//! 0, make:   [maker, offer, vault, maker's tokens, mint, token program, system program]
-//!   the bumps of `offer` and `vault`, an id, the tokens to give, the tokens wanted, their mint, the last second
-//! 1, take:   [taker, maker, offer, vault, taker's tokens to get, taker's tokens to pay, maker's tokens to get, token program]
-//!   the most to pay, the least to get
-//! 2, cancel: [maker, offer, vault, maker's tokens, token program]
-//!
 //! `offer` is the address for ["offer", maker, id], and `vault` for ["vault", offer].
 #![dialect(Rust)]
 #![targets("x86_64-linux")]
@@ -38,6 +32,9 @@ instructions! {
     2 => cancel,
 }
 
+/// Locks `give` tokens until someone pays `price` of the coin `wanted`, or the second `until` is over.
+/// accounts: [maker: signer mut, offer: mut, vault: mut, tokens: mut, mint, token, system]
+/// data: [bump: u8, vault_bump: u8, id: [u8; 8], give: u64, price: u64, wanted: Address, until: i64]
 fn make(input: Input<7>) -> Result<(), u64> {
     let [mut maker, mut offer, mut vault, mut tokens, mut mint, _token, _system] = input.accounts;
     let mut args = Args::new(input.data);
@@ -64,6 +61,9 @@ fn make(input: Input<7>) -> Result<(), u64> {
     })
 }
 
+/// Pays the price, if it's `most` or less, and gets all that the vault holds, if it's `least` or more.
+/// accounts: [taker: signer mut, maker: mut, offer: mut, vault: mut, taker_gets: mut, taker_pays: mut, maker_gets: mut, token]
+/// data: [most: u64, least: u64]
 fn take(input: Input<8>) -> Result<(), u64> {
     let [mut taker, mut maker, offer, mut vault, mut taker_gets, mut taker_pays, mut maker_gets, _token] = input.accounts;
     let mut args = Args::new(input.data);
@@ -83,6 +83,9 @@ fn take(input: Input<8>) -> Result<(), u64> {
     finish(deal, offer, &mut vault, &mut taker_gets, &mut maker)
 }
 
+/// Gives the tokens back to the maker.
+/// accounts: [maker: signer mut, offer: mut, vault: mut, tokens: mut, token]
+/// data: []
 fn cancel(input: Input<5>) -> Result<(), u64> {
     let [mut maker, offer, mut vault, mut tokens, _token] = input.accounts;
     Args::new(input.data).end()?;

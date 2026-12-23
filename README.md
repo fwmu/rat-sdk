@@ -83,6 +83,22 @@ Rattle's compiler can only make programs for x86-64 Linux so far, so building fo
 
 Being accepted by the compiler isn't a proof. Only [what is listed here](#what-is-proven) is proven, from copies with contracts that CI checks are the same code.
 
+## Call it from TypeScript
+
+```sh
+npx rat-sdk client src/lib.rt client.ts
+```
+
+This writes a typed function for each instruction and a reader for each `state!`, to use with [`@solana/kit`](https://github.com/anza-xyz/kit). It needs two comment lines above each instruction:
+
+```rust
+/// accounts: [from: signer mut, to: mut, system]
+/// data: [lamports: u64]
+fn send(input: Input<3>) -> Result<(), u64> {
+```
+
+It refuses to run if the names, the number of accounts or the data differ from the code. It can't check `signer` and `mut`, so take care with those. It reads one file, and data that is always read in the same order.
+
 ## Compute units
 
 The same SOL vault, written with rat-sdk and with Pinocchio 0.12, built with platform-tools v1.59 and run in LiteSVM 0.18.5. Lower is better.

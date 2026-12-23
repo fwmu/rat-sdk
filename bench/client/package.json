@@ -1,0 +1,12 @@
+{
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node ../../starter/npm/new.js client ../../escrow/src/lib.rt escrow.ts && tsc && node --test"
+  },
+  "devDependencies": {
+    "@solana/kit": "8.6.0",
+    "litesvm": "1.6.5",
+    "typescript": "5.9.3"
+  }
+}

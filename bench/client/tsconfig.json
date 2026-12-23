@@ -1,0 +1,4 @@
+{
+  "compilerOptions": { "strict": true, "noUncheckedIndexedAccess": true, "target": "es2022", "module": "nodenext", "skipLibCheck": true },
+  "files": ["escrow.ts"]
+}

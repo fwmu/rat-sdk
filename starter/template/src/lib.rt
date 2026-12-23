@@ -10,7 +10,9 @@ instructions! {
     0 => send,
 }
 
-/// accounts: [from, to, system program]. data: the lamports.
+/// Sends lamports.
+/// accounts: [from: signer mut, to: mut, system]
+/// data: [lamports: u64]
 fn send(input: Input<3>) -> Result<(), u64> {
     // Exactly three accounts, none of them repeated.
     let [mut from, mut to, _system] = input.accounts;

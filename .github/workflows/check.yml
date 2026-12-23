@@ -43,6 +43,8 @@ jobs:
           done
           wait $bench
       - run: cd bench && cargo +1.99.1 run --locked
+      - name: The TypeScript client works
+        run: cd bench/client && npm ci --no-audit --no-fund && npm test
       - name: The starter makes a program that works
         run: |
           starter/copy.sh
