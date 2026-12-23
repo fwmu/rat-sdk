@@ -1,7 +1,7 @@
 //! What a program stores in its own accounts, declared with `state!` and read without `unsafe`.
 //!
 //! An account holds one byte that says which kind of state it is, then the fields.
-use core::mem::{align_of, size_of};
+use core::mem::align_of;
 
 use crate::{refuse, same, Account, Address, ERR_OWNER, ERR_STATE};
 
@@ -58,11 +58,12 @@ impl I64 {
 /// Use `state!` instead of implementing this.
 ///
 /// # Safety
-/// It must be `repr(C)` with only `Plain` fields, and `KIND` must not be 0.
+/// It must be `repr(C)` with only `Plain` fields, `KIND` must not be 0, and `SPACE` must be
+/// one more than its size.
 pub unsafe trait State: Copy {
     const KIND: u8;
     /// How many bytes an account needs to hold it.
-    const SPACE: u64 = 1 + size_of::<Self>() as u64;
+    const SPACE: u64;
 }
 
 impl Account {
@@ -136,6 +137,7 @@ macro_rules! state {
         };
         unsafe impl $crate::state::State for $name {
             const KIND: u8 = $kind;
+            const SPACE: u64 = 1 + core::mem::size_of::<$name>() as u64;
         }
     };
 }

@@ -103,19 +103,32 @@ pre { margin: 0; padding: 18px 20px; overflow-x: auto; border: 1px solid var(--l
 <h2>Try it</h2>
 <pre><code>#![dialect(Rust)]
 #![targets("x86_64-linux")]
-use rat_sdk::{parse_listed, refuse, system};
+use rat_sdk::{instructions, refuse, same, state, state::State, system, Address, Input, U64};
 
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn entrypoint(input: *mut u8, data: *const u8) -&gt; u64 {
-    // Exactly three accounts, none of them repeated.
-    match parse_listed::&lt;3&gt;(input, data) {
-        Ok(i) =&gt; {
-            let [mut from, mut to, _system] = i.accounts;
-            if !from.is_signer() { return refuse(10); }
-            system::transfer(&amp;mut from, &amp;mut to, 1_000).err().unwrap_or(0)
-        }
-        Err(e) =&gt; e,
-    }
+state! {
+    struct Counter = 1 { owner: Address, count: U64 }
+}
+
+instructions! {
+    0 =&gt; open,
+    1 =&gt; add,
+}
+
+/// [user, counter, system program], and both sign.
+fn open(input: Input&lt;3&gt;) -&gt; Result&lt;(), u64&gt; {
+    let [mut user, mut counter, _system] = input.accounts;
+    let owner = *user.key();
+    system::create(&amp;mut user, &amp;mut counter, Counter::SPACE, input.program, &amp;[])?;
+    counter.store(input.program, Counter { owner, count: U64::new(0) })
+}
+
+/// [user, counter], and the user signs.
+fn add(input: Input&lt;2&gt;) -&gt; Result&lt;(), u64&gt; {
+    let [user, mut counter] = input.accounts;
+    let c = counter.load_mut::&lt;Counter&gt;(input.program)?;
+    if !user.is_signer() || !same(&amp;c.owner, user.key()) { return Err(refuse(10)); }
+    c.count.set(c.count.get() + 1);
+    Ok(())
 }</code></pre>
 <p class="get">Get it from <a href="https://www.npmjs.com/package/rat-sdk" aria-label="npm" title="npm"><img src="logos/npm.svg" alt="" width="32" height="32"></a>
 <a href="https://crates.io/crates/rat-sdk" aria-label="crates.io" title="crates.io"><img src="logos/crates.png" alt="" width="32" height="32"></a>

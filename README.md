@@ -14,31 +14,53 @@ rat-sdk is a small library for writing Solana programs in [Rattle](https://githu
 ```rust
 #![dialect(Rust)]
 #![targets("x86_64-linux")]
-use rat_sdk::{parse_listed, refuse, system};
+use rat_sdk::{instructions, refuse, same, state, state::State, system, Address, Input, U64};
 
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn entrypoint(input: *mut u8, data: *const u8) -> u64 {
-    // Exactly three accounts, none of them repeated.
-    match parse_listed::<3>(input, data) {
-        Ok(i) => {
-            let [mut from, mut to, _system] = i.accounts;
-            if !from.is_signer() { return refuse(10); }
-            system::transfer(&mut from, &mut to, 1_000).err().unwrap_or(0)
-        }
-        Err(e) => e,
-    }
+state! {
+    struct Counter = 1 { owner: Address, count: U64 }
+}
+
+instructions! {
+    0 => open,
+    1 => add,
+}
+
+/// [user, counter, system program], and both sign.
+fn open(input: Input<3>) -> Result<(), u64> {
+    let [mut user, mut counter, _system] = input.accounts;
+    let owner = *user.key();
+    system::create(&mut user, &mut counter, Counter::SPACE, input.program, &[])?;
+    counter.store(input.program, Counter { owner, count: U64::new(0) })
+}
+
+/// [user, counter], and the user signs.
+fn add(input: Input<2>) -> Result<(), u64> {
+    let [user, mut counter] = input.accounts;
+    let c = counter.load_mut::<Counter>(input.program)?;
+    if !user.is_signer() || !same(&c.owner, user.key()) { return Err(refuse(10)); }
+    c.count.set(c.count.get() + 1);
+    Ok(())
 }
 ```
 
-| Module | What it does |
+That is a whole program. It has no `unsafe` code, and these are refused before your function runs: a missing, extra or repeated account, and an instruction that doesn't exist. `load_mut` refuses an account that another program owns or that holds something else, and `store` refuses one that is already set up.
+
+| Part | What it does |
 |---|---|
-| `parse_listed` | Reads the accounts, instruction data and program ID without copying them. It needs [SIMD-0449](https://github.com/anza-xyz/pinocchio/releases/tag/pinocchio%40v0.12.0), which is live on mainnet. |
-| `parse` | The same without SIMD-0449, for a few more compute units |
-| `refuse` | Returns an error code without slowing down the calls that succeed |
-| `system` | Transfers lamports and creates accounts |
-| `token` | Creates, mints and transfers SPL tokens. Token-2022 isn't supported. |
-| `pda` | Derives program addresses |
+| `instructions!` | Makes the entrypoint. The first byte of the data picks the function, and its `Input<N>` says how many accounts it takes. |
+| `state!` | Declares what an account stores. `load`, `load_mut` and `store` check the owner, the size and the kind. |
+| `Args` | Reads numbers and addresses from the instruction's data, and refuses data of the wrong length |
+| `Account::close` | Deletes an account and returns its lamports. The account can't be used afterwards, or the code doesn't compile. |
+| `system` | Transfers lamports and creates accounts, with the exact rent if you use `create` |
+| `token` | Reads token accounts and mints. Creates, mints, transfers, burns and closes. Makes associated accounts. Token-2022 isn't supported. |
+| `pda` | Finds and checks program addresses |
+| `sysvar` | The time, and what rent costs |
+| `log` | Writes text and events to the log |
 | `cpi` | Calls any program, with signer seeds |
+| `refuse` | Returns an error code without slowing down the calls that succeed |
+| `parse_listed`, `parse` | What `instructions!` uses to read accounts, if you write your own entrypoint. `parse_listed` and `instructions!` need [SIMD-0449](https://github.com/anza-xyz/pinocchio/releases/tag/pinocchio%40v0.12.0), which is live on mainnet. |
+
+For a program that does real work, read [`escrow`](escrow/src/lib.rt). Two people swap coins without trusting each other, with a time limit. It has no `unsafe` code either, and [refuses 26 attacks](bench/src/escrow.rs).
 
 To start a program:
 
@@ -103,7 +125,8 @@ CI also breaks this code on purpose in seven ways and checks that Rattle refuses
 
 - **A few tiny functions**: `byte` and `word` in [`walk.rt`](sdk/src/walk.rt), and `equal`, `zero` and `refuse` in [`checks.rt`](vault-rat/src/checks.rt). The proofs use simple versions of them. [`same.py`](proofs/same.py) checks that everything else in the proven functions is the same code that ships.
 - **The rest of the unsafe code**: turning those places into accounts, reading the instruction data and program ID after them, account fields, and calls into other programs. The reader is tested with random inputs and under Miri. The calls are tested in LiteSVM.
-- **How the vaults use their checks**, such as running them in the right order, and all of the token vault's and the launchpad's own checks. These are tested against attacks in [`bench`](bench/src).
+- **`instructions!`, `state!`, `Args` and `close`.** They are tested, also under Miri. The clock, rent, logs, addresses and token functions are checked against LiteSVM's own answers.
+- **How the vaults use their checks**, such as running them in the right order, and all of the token vault's, the launchpad's and the escrow's own checks. These are tested against attacks in [`bench`](bench/src).
 - **The Solana bytecode.** `rat-build` and Solana's Rust compiler make the programs, and no proof here covers them.
 - **The Rattle compiler in CI** is an unofficial prebuilt one, pinned by its hash.
 
@@ -112,7 +135,7 @@ CI also breaks this code on purpose in seven ways and checks that Rattle refuses
 You need Rust 1.97.1 or newer and the Solana CLI.
 
 ```sh
-for v in vault-rat vault-pinocchio vault-token; do (cd $v && cargo build-sbf --tools-version v1.59); done
+for v in vault-rat vault-pinocchio vault-token escrow bench/probe; do (cd $v && cargo build-sbf --tools-version v1.59); done
 (cd vault-pinocchio && cargo build-sbf --tools-version v1.59 --features r2 --sbf-out-dir target/r2)
 for f in native anchor steel quasar; do (cd frameworks/$f && cargo build-sbf --tools-version v1.59); done
 for f in rat pinocchio anchor; do (cd launchpad/$f && cargo build-sbf --tools-version v1.59); done
