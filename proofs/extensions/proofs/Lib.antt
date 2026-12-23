@@ -19,8 +19,7 @@ harmless-loop-at-preserved known =
     let i = now.invariant.i in
     let here = now.invariant.here in
     let this : Describes list now.at =
-        (omega only (known.short-kind.ensures.value, known.if-kind-lt18.is),
-          omega only (known.short-kind.ensures.value, known.if-kind-gt23.is)) in
+        (omega known.short-kind.ensures.value, omega known.short-kind.ensures.value) in
     record {
       i = suc i;
       here = known.at.is ∙ ap (λ size. now.at + 4 + size) known.short.ensures.value

@@ -66,15 +66,14 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/cache@v4
         with:
-          path: |
-            ~/.cache/solana
-            ~/.local/share/solana
-          key: network-4.5.0-1.59
-      - run: |
-          [ -x ~/.local/share/solana/install/active_release/bin/solana-test-validator ] ||
-            sh -c "$(curl -sSfL https://release.anza.xyz/v4.5.0/install)"
-          echo "$HOME/.local/share/solana/install/active_release/bin" >> "$GITHUB_PATH"
-      - run: cd escrow && cargo build-sbf --tools-version v1.59 -- --locked
+          path: ~/.cache/solana
+          key: network-3.0.13-1.59
+      - run: echo "$HOME/.local/share/solana/install/active_release/bin" >> "$GITHUB_PATH"
+      - name: Build with 3.0.13, whose release has `cargo build-sbf`
+        run: |
+          sh -c "$(curl -sSfL https://release.anza.xyz/v3.0.13/install)"
+          cd escrow && cargo build-sbf --tools-version v1.59 -- --locked
+      - run: sh -c "$(curl -sSfL https://release.anza.xyz/v4.5.0/install)" && solana-test-validator --version
       - name: A swap on a real validator
         run: |
           solana-keygen new --no-bip39-passphrase --silent -o /tmp/payer.json
