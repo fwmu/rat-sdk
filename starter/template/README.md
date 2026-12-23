@@ -2,12 +2,14 @@
 
 A Solana program written in Rattle with [rat-sdk](https://github.com/fwmu/rat-sdk). The code is in `src/lib.rt`.
 
-You need Rust and the [Solana CLI](https://solana.com/docs/intro/installation). Then build it:
+You need Node 20.18 or newer, Rust and the [Solana CLI](https://solana.com/docs/intro/installation).
 
 ```sh
-cargo build-sbf --tools-version v1.59
+npm install
+npm run build
+npm test
 ```
 
-This makes `target/deploy/my_program.so`. It doesn't run Rattle's compiler, so it proves nothing. rat-sdk's README says how the two fit together.
+The build makes `target/deploy/my_program.so`, and `test.js` runs it in LiteSVM, a Solana runtime on your own machine. Neither runs Rattle's compiler, so they prove nothing. rat-sdk's README says how the two fit together.
 
 rat-sdk is experimental and unaudited. Don't use it with real funds.

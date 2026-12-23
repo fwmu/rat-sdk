@@ -5,7 +5,9 @@ Starts a Solana program written in Rattle with [rat-sdk](https://github.com/fwmu
 ```sh
 npx rat-sdk my-program
 cd my-program
-cargo build-sbf --tools-version v1.59
+npm install
+npm run build
+npm test
 ```
 
 This package only makes the starting files. The library itself is `rat-sdk` on crates.io. You need Rust and the Solana CLI to build.

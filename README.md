@@ -67,7 +67,9 @@ To start a program:
 ```sh
 npx rat-sdk my-program
 cd my-program
-cargo build-sbf --tools-version v1.59
+npm install
+npm run build
+npm test
 ```
 
 The library is [`rat-sdk` on crates.io](https://crates.io/crates/rat-sdk). The [npm package](https://www.npmjs.com/package/rat-sdk) only makes the starting files, which are in [`starter/template`](starter/template).

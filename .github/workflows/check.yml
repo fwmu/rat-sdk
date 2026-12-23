@@ -49,6 +49,7 @@ jobs:
           node starter/npm/new.js hello-rat
           printf '[patch.crates-io]\nrat-sdk = { path = "../sdk" }\nrat-build = { path = "../rat-build" }\n' >> hello-rat/Cargo.toml
           (cd hello-rat && cargo build-sbf --tools-version v1.59)
+          (cd hello-rat && npm install --no-audit --no-fund && npm test)
           cd bench && cargo +1.99.1 run --locked --example starter ../hello-rat/target/deploy/hello_rat.so
       - uses: actions/upload-artifact@v4
         with:

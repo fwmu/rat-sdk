@@ -14,9 +14,9 @@ if (existsSync(name)) {
 }
 cpSync(fileURLToPath(new URL("template", import.meta.url)), name, { recursive: true });
 renameSync(join(name, "gitignore"), join(name, ".gitignore"));
-for (const file of ["Cargo.toml", "README.md"]) {
+for (const file of ["Cargo.toml", "README.md", "package.json", "test.js"]) {
   const path = join(name, file);
   const text = readFileSync(path, "utf8").replaceAll("my-program", name).replaceAll("my_program", name.replaceAll("-", "_"));
   writeFileSync(path, text);
 }
-console.log(`Made ${name}. To build it:\n\n  cd ${name}\n  cargo build-sbf --tools-version v1.59`);
+console.log(`Made ${name}. To build and test it:\n\n  cd ${name}\n  npm install\n  npm run build\n  npm test`);
