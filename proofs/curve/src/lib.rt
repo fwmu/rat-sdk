@@ -1,0 +1,106 @@
+//! The launchpad's price rules from `launchpad/curve.rt`, with contracts that Rattle proves.
+//! `proofs/same.py` checks that both files have the same code.
+
+/// Where `sol` and `tokens` start.
+pub const START_SOL: u64 = 30_000_000_000;
+pub const START_TOKENS: u64 = 1_073_000_000_000_000;
+/// Trading stops for good when `tokens` gets down to this, after 793.1 million have sold.
+pub const END_TOKENS: u64 = 279_900_000_000_000;
+
+pub const BAD_DATA: u64 = 10;
+pub const TOO_MUCH: u64 = 14;
+pub const BAD_PRICE: u64 = 15;
+pub const SOLD_OUT: u64 = 16;
+
+/// What a trade does: the curve's new `sol` and `tokens`, the SOL that goes into or out of it,
+/// and the fee.
+pub struct Trade {
+    pub sol: u64,
+    pub tokens: u64,
+    pub moved: u64,
+    pub fee: u64,
+}
+
+/// One step of a long division by `d`, 13 bits at a time: what it adds, and what is left over.
+#[inline(always)]
+#[total]
+fn step(rest: u64, a: u64, bits: u64, d: u64) -> (u64, u64)
+    requires { (rest < d) × (a < 2 ^ 50) × (bits < 2 ^ 13) × (2 ^ 47 ≤ d) × (d ≤ 2 ^ 50) }
+    ensures split { result.0 * d + result.1 ≡ rest * 2 ^ 13 + a * bits }
+    ensures small { (result.1 < d) × (result.0 < 2 ^ 17) }
+{
+    let x = (rest << 13) + a * bits;
+    (x / d, x % d)
+}
+
+/// `a * b / d`, rounded down, for `a` below 2^50, `b` below 2^39 and `d` from 2^47 to 2^50.
+///
+/// `a * b` doesn't fit in 64 bits, and dividing 128 bits is slow on Solana. This is long
+/// division instead, with 13 bits of `b` at a time, so that no step goes past 64 bits.
+#[inline(always)]
+#[total]
+pub fn mul_div(a: u64, b: u64, d: u64) -> u64
+    requires { (a < 2 ^ 50) × (b < 2 ^ 39) × (2 ^ 47 ≤ d) × (d ≤ 2 ^ 50) }
+    ensures exact { result ≡ a * b / d }
+    ensures small { result < 2 ^ 44 }
+{
+    let (high, rest) = step(0, a, b >> 26, d);
+    let (middle, rest) = step(rest, a, (b >> 13) & 0x1fff, d);
+    let (low, _) = step(rest, a, b & 0x1fff, d);
+    (high << 26) + (middle << 13) + low
+}
+
+/// `mul_div` needs `sol` to be below this. A curve never gets past 116 SOL.
+const MOST_SOL: u64 = 1 << 39;
+
+/// One percent, rounded up.
+#[inline(always)]
+#[total]
+fn fee(amount: u64) -> u64
+    ensures { (amount ≤ 100 * result) × (100 * result < amount + 100) }
+{
+    amount / 100 + (amount % 100 != 0) as u64
+}
+
+/// Buys exactly `amount` tokens for at most `most` lamports, with the fee on top of the price.
+#[inline(always)]
+#[total]
+pub fn buy(sol: u64, tokens: u64, amount: u64, most: u64) -> Result<Trade, u64>
+    ensures moved { (t : _) → result ≡ Ok t → (t.sol ≡ sol + t.moved) × (t.tokens + amount ≡ tokens) }
+    ensures keeps { (t : _) → result ≡ Ok t → sol * tokens ≤ t.sol * t.tokens }
+    ensures limit { (t : _) → result ≡ Ok t → t.moved + t.fee ≤ most }
+{
+    if amount == 0 { return Err(BAD_DATA); }
+    if tokens <= END_TOKENS { return Err(SOLD_OUT); }
+    if amount > tokens - END_TOKENS { return Err(TOO_MUCH); }
+    let left = tokens - amount;
+    if tokens > START_TOKENS || sol >= MOST_SOL { return Err(TOO_MUCH); }
+    let cost = mul_div(amount, sol, left) + 1;
+    let fee = fee(cost);
+    if cost + fee > most { return Err(BAD_PRICE); }
+    Ok(Trade { sol: sol + cost, tokens: left, moved: cost, fee })
+}
+
+/// Sells exactly `amount` tokens for at least `least` lamports, after the fee.
+#[inline(always)]
+#[total]
+pub fn sell(sol: u64, tokens: u64, amount: u64, least: u64) -> Result<Trade, u64>
+    ensures moved { (t : _) → result ≡ Ok t → (t.sol + t.moved ≡ sol) × (t.tokens ≡ tokens + amount) }
+    ensures keeps { (t : _) → result ≡ Ok t → sol * tokens ≤ t.sol * t.tokens }
+    ensures limit { (t : _) → result ≡ Ok t → least + t.fee ≤ t.moved }
+    ensures backed { (t : _) → result ≡ Ok t → 30000000000 ≤ t.sol }
+    ensures payable { result ≡ Err 14 → 30000000000 * 1073000000000000 ≤ sol * tokens → sol < 2 ^ 39 → 1073000000000000 < tokens + amount }
+{
+    if amount == 0 { return Err(BAD_DATA); }
+    if tokens <= END_TOKENS { return Err(SOLD_OUT); }
+    // No more than the curve has sold.
+    if tokens > START_TOKENS || amount > START_TOKENS - tokens { return Err(TOO_MUCH); }
+    let tokens = tokens + amount;
+    if sol >= MOST_SOL { return Err(TOO_MUCH); }
+    let paid = mul_div(amount, sol, tokens);
+    // The rounding makes this impossible. It's here in case that is ever wrong.
+    if sol < START_SOL || paid > sol - START_SOL { return Err(TOO_MUCH); }
+    let fee = fee(paid);
+    if paid - fee < least { return Err(BAD_PRICE); }
+    Ok(Trade { sol: sol - paid, tokens, moved: paid, fee })
+}

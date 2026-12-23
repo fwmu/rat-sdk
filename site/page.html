@@ -73,7 +73,7 @@ pre { margin: 0; padding: 18px 20px; overflow-x: auto; border: 1px solid var(--l
 <h2 id="launchpad">A bonding curve launchpad</h2>
 {{LAUNCHPAD}}
 <p>A bigger test, like pump.fun: anyone can create a coin, then buy and sell it against a curve. All of them share the same price rules, and each refused the same {{PAD_ATTACKS}} attacks. Creating costs Anchor more partly because it finds the addresses and rent itself, which the others leave to the caller.</p>
-<p>rat-sdk and Pinocchio are close enough here to call it a tie. rat-sdk also refuses repeated accounts, which costs it a few units. None of this launchpad is proven yet.</p>
+<p>rat-sdk and Pinocchio are close enough here to call it a tie. rat-sdk also refuses repeated accounts, which costs it a few units. The launchpad’s price rules are proven. The rest of it is only tested.</p>
 
 <h2>Accounts you didn’t ask for</h2>
 {{STRICT}}
@@ -85,6 +85,7 @@ pre { margin: 0; padding: 18px 20px; overflow-x: auto; border: 1px solid var(--l
 <li>A call that repeats an account is refused.</li>
 <li>Our vault’s checks only pass if the user signed, the program holds the vault, and the vault is theirs or, to open it, empty.</li>
 <li>Our vault’s money rules never allow more than the balance out, and the balance afterwards is exact.</li>
+<li>Our launchpad’s price rules never let a trade lower the curve’s SOL times its tokens, and a sale never takes it below the SOL it started with.</li>
 </ul>
 
 <h2>Only tested, or trusted</h2>

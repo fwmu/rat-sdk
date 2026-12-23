@@ -34,3 +34,4 @@ def same(proof, code, reads, also=()):
 same("proofs/rules/src/lib.rt", "rules.rt", [])
 same("proofs/walk/src/lib.rt", "sdk/src/walk.rt", ["byte", "word"])
 same("proofs/checks/src/lib.rt", "vault-rat/src/checks.rt", ["refuse", "equal", "zero"], ["rules.rt", "sdk/src/lib.rt"])
+same("proofs/curve/src/lib.rt", "launchpad/curve.rt", [])

@@ -31,18 +31,23 @@ pub struct Trade {
     pub fee: u64,
 }
 
-/// `a * b / d`, rounded down, for `a` and `d` below 2^50 and `b` below 2^39.
+/// One step of a long division by `d`, 13 bits at a time: what it adds, and what is left over.
+#[inline(always)]
+fn step(rest: u64, a: u64, bits: u64, d: u64) -> (u64, u64) {
+    let x = (rest << 13) + a * bits;
+    (x / d, x % d)
+}
+
+/// `a * b / d`, rounded down, for `a` below 2^50, `b` below 2^39 and `d` from 2^47 to 2^50.
 ///
 /// `a * b` doesn't fit in 64 bits, and dividing 128 bits is slow on Solana. This is long
 /// division instead, with 13 bits of `b` at a time, so that no step goes past 64 bits.
 #[inline(always)]
 pub fn mul_div(a: u64, b: u64, d: u64) -> u64 {
-    let x = a * (b >> 26);
-    let (q, r) = (x / d, x % d);
-    let x = (r << 13) + a * (b >> 13 & 0x1fff);
-    let (q, r) = ((q << 13) + x / d, x % d);
-    let x = (r << 13) + a * (b & 0x1fff);
-    (q << 13) + x / d
+    let (high, rest) = step(0, a, b >> 26, d);
+    let (middle, rest) = step(rest, a, (b >> 13) & 0x1fff, d);
+    let (low, _) = step(rest, a, b & 0x1fff, d);
+    (high << 26) + (middle << 13) + low
 }
 
 /// `mul_div` needs `sol` to be below this. A curve never gets past 116 SOL.

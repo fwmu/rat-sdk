@@ -1,0 +1,43 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+from Prim.Native.Nat use bit_and, ℕ, ◌+◌, ◌*◌, ◌/◌, ◌<◌, ◌^◌
+from Rattle.curve.crate.needs use mul_div-returns-clause-exact-goal
+from native.Bits use bit_and-two-pow-sub-one
+from native.Nat use div-eq_of_lt-le
+from std.Path use ap, ◌∙◌, ◌≡◌
+
+-- Three steps of 13 bits are one division.
+long_division : (a h m l d q₁ r₁ q₂ r₂ q₃ r₃ : ℕ)
+    → q₁ * d + r₁ ≡ a * h
+    → q₂ * d + r₂ ≡ r₁ * 2 ^ 13 + a * m
+    → q₃ * d + r₃ ≡ r₂ * 2 ^ 13 + a * l
+    → (q₁ * 2 ^ 26 + q₂ * 2 ^ 13 + q₃) * d + r₃ ≡ a * (h * 2 ^ 26 + m * 2 ^ 13 + l)
+long_division a h m l d q₁ r₁ q₂ r₂ q₃ r₃ one two three = omega only (one, two, three)
+
+is_quotient : (x d q r : ℕ) → q * d + r ≡ x → r < d → x / d ≡ q
+is_quotient x d q r is under = div-eq_of_lt-le d (omega only is) (omega only (is, under))
+
+pub mul_div-returns-clause-exact {𝓁} : mul_div-returns-clause-exact-goal {𝓁}
+mul_div-returns-clause-exact known =
+    let a = known.args.a in
+    let b = known.args.b in
+    let d = known.args.d in
+    let high = known.step-high in
+    let middle = known.step-middle in
+    let low = known.step-low in
+    let h = b / 2 ^ 26 in
+    let m = bit_and (b / 2 ^ 13) 8191 in
+    let l = bit_and b 8191 in
+    let digits : h * 2 ^ 26 + m * 2 ^ 13 + l ≡ b =
+        omega only (bit_and-two-pow-sub-one 13 (b / 2 ^ 13), bit_and-two-pow-sub-one 13 b) in
+    let whole = long_division a h m l d
+        high.result.0 high.result.1 middle.result.0 middle.result.1 low.result.0 low.result.1
+        (omega only high.ensures.split) middle.ensures.split low.ensures.split in
+    let (under, _) = low.ensures.small in
+    let (_, high_fits) = high.ensures.small in
+    let (_, middle_fits) = middle.ensures.small in
+    omega only (is_quotient (a * b) d (high.result.0 * 2 ^ 26 + middle.result.0 * 2 ^ 13 + low.result.0) low.result.1
+        (whole ∙ ap (λ n. a * n) digits) under, high_fits, middle_fits)

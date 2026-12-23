@@ -104,7 +104,7 @@ jobs:
           copy starter starter/template/src
           cd proofs && bazel build --disk_cache ~/bazel-disk --color=no --curses=no --show_progress_rate_limit=30 //programs/...
       - name: Prove the rules
-        run: cd proofs && bazel build --disk_cache ~/bazel-disk --color=no --curses=no --show_progress_rate_limit=30 //rules //walk //checks
+        run: cd proofs && bazel build --disk_cache ~/bazel-disk --color=no --curses=no --show_progress_rate_limit=30 --keep_going //rules //walk //checks //curve
       - name: Broken code must not prove
         run: |
           cd proofs
@@ -122,6 +122,11 @@ jobs:
           broken checks may_ask '0,/if !signed/s//if false/'
           broken checks may_open '0,/if !vault_signed/s//if false/'
           broken checks may_use '0,/if !equal(data, user)/s//if false/'
+          broken curve mul_div 's/(high << 26)/(high << 25)/' '.*the goal fails, at .known.step-high.result.0. = 1'
+          broken curve buy 's/sol, left) + 1;/sol, left);/'
+          broken curve sell 's/mul_div(amount, sol, tokens);/mul_div(amount, sol, tokens) + 1;/'
+          broken curve sell 's/ || paid > sol - START_SOL//'
+          broken curve sell 's/amount > START_TOKENS - tokens/amount >= START_TOKENS - tokens/'
           broken walk next 's/at + 10336/at + 10328/'
           broken walk walk '0,/return None;/s///'
           # The counterexample is an address equal to the one before it.

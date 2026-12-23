@@ -105,7 +105,7 @@ A [bonding curve launchpad](launchpad), like pump.fun, with the same price rules
 | Sell | 1,266 | 1,256 | 1,326 | 6,514 |
 | Program size, bytes | 10,872 | 11,024 | 13,560 | 200,416 |
 
-Against Pinocchio's r2 entrypoint this is a tie. Anchor's version finds the addresses and rent itself when it creates a coin, which the others leave to the caller. The launchpad is only an example: it isn't proven or audited, and its fees go to a test address.
+Against Pinocchio's r2 entrypoint this is a tie. Anchor's version finds the addresses and rent itself when it creates a coin, which the others leave to the caller. The launchpad is only an example. [Its price rules are proven](#what-is-proven), but the rest of it isn't, it is unaudited, and its fees go to a test address.
 
 ## What is proven
 
@@ -118,15 +118,19 @@ Rattle checks these on each push.
   Both assume that the runtime lays out its input [as described here](proofs/walk/specs/Lib.antt). `parse_listed` also trusts the addresses in the list.
 - **[The vaults' money rules](proofs/rules/src/lib.rt)**: a withdrawal is allowed only up to the balance, and the balance after a deposit or a withdrawal is exact.
 - **[Who may use the SOL vault](proofs/checks/src/lib.rt)**: its checks pass only if the user signed and the program holds the vault. To open it, the vault must also have signed and be empty. To deposit or withdraw, it must belong to the user.
+- **[The launchpad's price rules](proofs/curve/src/lib.rt)**, for every trade they accept:
+  - The curve's SOL times its tokens never falls, and nothing in the calculation overflows.
+  - The new amounts match what moved, and the buyer's or seller's limit is kept.
+  - A sale never takes the curve below the SOL it started with. While that product is at least its starting value, a sale is never refused because the curve is short of SOL.
 
-CI also breaks this code on purpose in seven ways and checks that Rattle refuses each one.
+CI also breaks this code on purpose in twelve ways and checks that Rattle refuses each one.
 
 ## What is trusted or only tested
 
 - **A few tiny functions**: `byte` and `word` in [`walk.rt`](sdk/src/walk.rt), and `equal`, `zero` and `refuse` in [`checks.rt`](vault-rat/src/checks.rt). The proofs use simple versions of them. [`same.py`](proofs/same.py) checks that everything else in the proven functions is the same code that ships.
 - **The rest of the unsafe code**: turning those places into accounts, reading the instruction data and program ID after them, account fields, and calls into other programs. The reader is tested with random inputs and under Miri. The calls are tested in LiteSVM.
 - **`instructions!`, `state!`, `Args` and `close`.** They are tested, also under Miri. The clock, rent, logs, addresses and token functions are checked against LiteSVM's own answers.
-- **How the vaults use their checks**, such as running them in the right order, and all of the token vault's, the launchpad's and the escrow's own checks. These are tested against attacks in [`bench`](bench/src).
+- **How the vaults use their checks**, such as running them in the right order, and all of the token vault's and the escrow's own checks. For the launchpad, everything but its price rules: who may trade, and moving the SOL and tokens. These are tested against attacks in [`bench`](bench/src).
 - **The Solana bytecode.** `rat-build` and Solana's Rust compiler make the programs, and no proof here covers them.
 - **The Rattle compiler in CI** is an unofficial prebuilt one, pinned by its hash.
 
