@@ -15,7 +15,7 @@ jobs:
             ~/.cache/solana
             ~/.local/share/solana
             bench/target
-          key: vaults-3.0.13-1.59-${{ hashFiles('**/Cargo.lock') }}
+          key: vaults-3.0.13-1.59-v3-${{ hashFiles('**/Cargo.lock') }}
       - run: |
           [ -x ~/.local/share/solana/install/active_release/bin/cargo-build-sbf ] ||
             sh -c "$(curl -sSfL https://release.anza.xyz/v3.0.13/install)"
@@ -23,25 +23,31 @@ jobs:
       - run: |
           rustup toolchain install 1.99.1 --profile minimal
           (cd bench && cargo +1.99.1 build --locked) & bench=$!
-          (cd vault-rat && cargo build-sbf --tools-version v1.59)
-          (cd vault-token && cargo build-sbf --tools-version v1.59)
-          (cd escrow && cargo build-sbf --tools-version v1.59 -- --locked)
-          (cd bench/probe && cargo build-sbf --tools-version v1.59 -- --locked)
-          (cd vault-pinocchio && cargo build-sbf --tools-version v1.59)
-          (cd vault-pinocchio && cargo build-sbf --tools-version v1.59 --features r2 --sbf-out-dir target/r2)
+          (cd vault-rat && cargo build-sbf --arch v3 --tools-version v1.59)
+          (cd vault-token && cargo build-sbf --arch v3 --tools-version v1.59)
+          (cd escrow && cargo build-sbf --arch v3 --tools-version v1.59 -- --locked)
+          (cd bench/probe && cargo build-sbf --arch v3 --tools-version v1.59 -- --locked)
+          (cd vault-pinocchio && cargo build-sbf --arch v3 --tools-version v1.59)
+          (cd vault-pinocchio && cargo build-sbf --arch v3 --tools-version v1.59 --features r2 --sbf-out-dir target/r2)
           for f in native anchor steel quasar; do
-            (cd frameworks/$f && cargo build-sbf --tools-version v1.59 -- --locked)
+            (cd frameworks/$f && cargo build-sbf --arch v3 --tools-version v1.59 -- --locked)
           done
           for f in rat pinocchio anchor; do
-            (cd launchpad/$f && cargo build-sbf --tools-version v1.59 -- --locked)
+            (cd launchpad/$f && cargo build-sbf --arch v3 --tools-version v1.59 -- --locked)
           done
-          (cd launchpad/pinocchio && cargo build-sbf --tools-version v1.59 --features r2 --sbf-out-dir target/r2 -- --locked)
+          (cd launchpad/pinocchio && cargo build-sbf --arch v3 --tools-version v1.59 --features r2 --sbf-out-dir target/r2 -- --locked)
           git clone -q https://github.com/SrMessiSOL/rootbit /tmp/rootbit
           git -C /tmp/rootbit checkout -q ec5fd4d
           for f in open deposit; do
             python3 /tmp/rootbit/rootbit.py --compact-errors frameworks/rootbit/$f.root -o frameworks/rootbit/$f.so
           done
           wait $bench
+      - name: Every program is v3, which is all that mainnet and devnet let you deploy
+        run: |
+          for so in */target/deploy/*.so */target/r2/*.so bench/probe/target/deploy/*.so frameworks/*/target/deploy/*.so launchpad/*/target/*/*.so frameworks/rootbit/*.so; do
+            [ -f "$so" ] && echo "$so v$(od -An -tu4 -j48 -N4 "$so" | tr -d ' ') $(stat -c %s "$so")"
+          done | sort -u | tee /tmp/versions
+          ! grep -v rootbit /tmp/versions | grep -v ' v3 '
       - run: cd bench && cargo +1.99.1 run --locked
       - name: The TypeScript client works
         run: cd bench/client && npm ci --no-audit --no-fund && npm test
@@ -50,7 +56,7 @@ jobs:
           starter/copy.sh
           node starter/npm/new.js hello-rat
           printf '[patch.crates-io]\nrat-sdk = { path = "../sdk" }\nrat-build = { path = "../rat-build" }\n' >> hello-rat/Cargo.toml
-          (cd hello-rat && cargo build-sbf --tools-version v1.59)
+          (cd hello-rat && cargo build-sbf --arch v3 --tools-version v1.59)
           (cd hello-rat && npm install --no-audit --no-fund && npm test)
           cd bench && cargo +1.99.1 run --locked --example starter ../hello-rat/target/deploy/hello_rat.so
       - uses: actions/upload-artifact@v4
@@ -72,7 +78,7 @@ jobs:
       - name: Build with 3.0.13, whose release has `cargo build-sbf`
         run: |
           sh -c "$(curl -sSfL https://release.anza.xyz/v3.0.13/install)"
-          cd escrow && cargo build-sbf --tools-version v1.59 -- --locked
+          cd escrow && cargo build-sbf --arch v3 --tools-version v1.59 -- --locked
       - run: sh -c "$(curl -sSfL https://release.anza.xyz/v4.5.0/install)" && solana-test-validator --version
       - name: A swap on a real validator
         run: |
@@ -83,6 +89,10 @@ jobs:
           for i in $(seq 60); do curl -s localhost:8899/health | grep -q ok && break; sleep 1; done
           cd bench/client && npm ci --no-audit --no-fund
           npm run swap -- "$program" /tmp/payer.json http://localhost:8899 ws://localhost:8900 || { tail -20 /tmp/validator.log; exit 1; }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: escrow
+          path: escrow/target/deploy/escrow.so
 
   parser:
     runs-on: ubuntu-24.04

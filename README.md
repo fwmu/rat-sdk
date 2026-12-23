@@ -162,11 +162,11 @@ CI also breaks this code on purpose in seventeen ways and checks that Rattle ref
 You need Rust 1.97.1 or newer and the Solana CLI.
 
 ```sh
-for v in vault-rat vault-pinocchio vault-token escrow bench/probe; do (cd $v && cargo build-sbf --tools-version v1.59); done
-(cd vault-pinocchio && cargo build-sbf --tools-version v1.59 --features r2 --sbf-out-dir target/r2)
-for f in native anchor steel quasar; do (cd frameworks/$f && cargo build-sbf --tools-version v1.59); done
-for f in rat pinocchio anchor; do (cd launchpad/$f && cargo build-sbf --tools-version v1.59); done
-(cd launchpad/pinocchio && cargo build-sbf --tools-version v1.59 --features r2 --sbf-out-dir target/r2)
+for v in vault-rat vault-pinocchio vault-token escrow bench/probe; do (cd $v && cargo build-sbf --arch v3 --tools-version v1.59); done
+(cd vault-pinocchio && cargo build-sbf --arch v3 --tools-version v1.59 --features r2 --sbf-out-dir target/r2)
+for f in native anchor steel quasar; do (cd frameworks/$f && cargo build-sbf --arch v3 --tools-version v1.59); done
+for f in rat pinocchio anchor; do (cd launchpad/$f && cargo build-sbf --arch v3 --tools-version v1.59); done
+(cd launchpad/pinocchio && cargo build-sbf --arch v3 --tools-version v1.59 --features r2 --sbf-out-dir target/r2)
 (cd bench && cargo run)
 (cd sdk && cargo test)
 (cd rat-build && cargo test)

@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "cargo build-sbf --tools-version v1.59",
+    "build": "cargo build-sbf --arch v3 --tools-version v1.59",
     "test": "node --test"
   },
   "devDependencies": {
