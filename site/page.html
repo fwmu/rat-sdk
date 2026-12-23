@@ -99,7 +99,7 @@ pre { margin: 0; padding: 18px 20px; overflow-x: auto; border: 1px solid var(--l
 <p>The proofs cover the source code. <a href="https://github.com/fwmu/rat-sdk#what-is-proven">The full list</a> has links to each one.</p>
 
 <h2>How it’s measured</h2>
-<p>Each push to GitHub builds every vault as SBPF v3 with platform-tools v1.59 and runs it in LiteSVM.{{MEASURED}} Every vault refused the same {{ATTACKS}} bad calls and kept the right balance through 300 random ones.</p>
+<p>Each push to GitHub builds every vault as SBPF v3 with platform-tools v1.59 and runs it in LiteSVM.{{MEASURED}} Every vault refused the same {{ATTACKS}} bad calls and kept the right balance through 300 random ones. You can <a href="programs/">download the programs it built</a>.</p>
 <p>We wrote all of these vaults, and we know our own library best. This is one small program, so others will differ. If you can make one faster, <a href="https://github.com/fwmu/rat-sdk/tree/main/frameworks">send a change</a>.</p>
 <p>The <a href="https://github.com/fwmu/rat-sdk/tree/main/escrow">escrow</a> is <a href="https://explorer.solana.com/address/CcQK2zRd2dBwaFs1F4ZAxXRQspDxaY14mRZ623munxsj?cluster=devnet">live on devnet</a>. You can <a href="https://github.com/fwmu/rat-sdk#try-it-on-devnet">run a swap on it</a>.</p>
 <p>The SOL to deploy is worked out from the program’s size. You get most of it back if you close the program.</p>

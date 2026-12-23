@@ -1,7 +1,7 @@
 """Builds the website from the benchmark's results and the price of SOL in dollars:
 python3 site/build.py bench/results.json 57.36
 It also reads launchpad.json, from the same folder."""
-import datetime, html, json, os, shutil, sys
+import datetime, hashlib, html, json, os, shutil, sys
 from pathlib import Path
 
 here = Path(__file__).parent
@@ -79,3 +79,36 @@ shutil.copytree(here / "logos", out / "logos")
 for logo in ("logo.svg", "logo.png"):
     shutil.copy(here.parent / "assets" / logo, out / logo)
 (out / "index.html").write_text(page)
+
+# The programs this build made, to download. Only CI has them.
+built = Path(sys.argv[1]).with_name("programs")
+PROGRAMS = [
+    ("vault_rat", "Vault", "holds one user’s SOL", "vault-rat", "main.rs"),
+    ("vault_token", "Token vault", "the same for a coin", "vault-token", "tokens.rs"),
+    ("escrow", "Escrow", "swaps one coin for another", "escrow", "escrow.rs"),
+    ("launchpad_rat", "Launchpad", "sells a new coin on a curve", "launchpad/rat", "launchpad.rs"),
+    ("probe", "Probe", "calls the rest of the library", "bench/probe", "escrow.rs"),
+]
+if built.is_dir():
+    (out / "programs").mkdir()
+    body, sums = [], []
+    for file, title, what, source, test in PROGRAMS:
+        data = (built / f"{file}.so").read_bytes()
+        assert int.from_bytes(data[48:52], "little") == 3, f"{file} is not SBPF v3"
+        (out / "programs" / f"{file}.so").write_bytes(data)
+        sums.append(f"{hashlib.sha256(data).hexdigest()}  {file}.so")
+        body.append(
+            f'<th scope="row">{title} <small>{what}</small></th><td>{len(data):,}</td>'
+            f'<td><a href="{REPO}/tree/{commit or "main"}/{source}">source</a></td>'
+            f'<td><a href="{REPO}/blob/{commit or "main"}/bench/src/{test}">tests</a></td>'
+            f'<td><a href="{file}.so" download>{file}.so</a></td>'
+        )
+    sums = "\n".join(sums)
+    (out / "programs" / "SHA256SUMS").write_text(sums + "\n")
+    listing = (here / "programs.html").read_text()
+    style = page[page.index("<style>"):page.index("</style>") + 8]
+    at = f'<a href="{REPO}/commit/{commit}">{commit[:7]}</a>' if commit else "main"
+    for key, value in {"STYLE": style, "PROGRAMS": table(["", "Bytes", "", "", ""], body), "SUMS": sums, "COMMIT": at, "CHECKOUT": commit[:7] or "main"}.items():
+        listing = listing.replace("{{" + key + "}}", value)
+    assert "{{" not in listing
+    (out / "programs" / "index.html").write_text(listing)

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>rat-sdk programs</title>
+<meta name="description" content="Five Solana programs written in Rattle, built in public from source, with checksums.">
+<link rel="icon" href="../logo.svg">
+{{STYLE}}
+</head>
+<body>
+<header><nav>
+<a class="home" href="../"><img src="../logo.svg" alt="" width="28" height="28">rat-sdk</a>
+<a href="https://github.com/fwmu/rat-sdk">github</a>
+<a href="https://x.com/ratsdk">x</a>
+</nav></header>
+<main>
+<p class="intro">Five Solana programs written in Rattle with rat-sdk, for testing your own tools on. All are SBPF v3.</p>
+<p class="intro">Experimental and unaudited.</p>
+
+<h2>Programs</h2>
+{{PROGRAMS}}
+<p>The tests show how each one is called and which calls must fail. They run in LiteSVM.</p>
+
+<h2>Check them yourself</h2>
+<p><a href="https://github.com/fwmu/rat-sdk/actions/workflows/check.yml">GitHub built these</a> from commit {{COMMIT}} with platform-tools v1.59. To build one yourself:</p>
+<pre><code>git clone https://github.com/fwmu/rat-sdk && cd rat-sdk
+git checkout {{CHECKOUT}}
+cd escrow && cargo build-sbf --arch v3 --tools-version v1.59
+shasum -a 256 target/deploy/escrow.so</code></pre>
+<p>These are the <a href="SHA256SUMS">SHA-256 checksums</a> of the files above:</p>
+<pre><code>{{SUMS}}</code></pre>
+<p>Licensed under <a href="https://github.com/fwmu/rat-sdk/blob/main/LICENSE">Apache-2.0</a>.</p>
+</main>
+</body>
+</html>

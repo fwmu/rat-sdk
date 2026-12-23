@@ -59,12 +59,17 @@ jobs:
           (cd hello-rat && cargo build-sbf --arch v3 --tools-version v1.59)
           (cd hello-rat && npm install --no-audit --no-fund && npm test)
           cd bench && cargo +1.99.1 run --locked --example starter ../hello-rat/target/deploy/hello_rat.so
+      - name: Keep the programs, for the website
+        run: |
+          mkdir bench/programs
+          cp vault-rat/target/deploy/vault_rat.so vault-token/target/deploy/vault_token.so escrow/target/deploy/escrow.so launchpad/rat/target/deploy/launchpad_rat.so bench/probe/target/deploy/probe.so bench/programs
       - uses: actions/upload-artifact@v4
         with:
           name: results
           path: |
             bench/results.json
             bench/launchpad.json
+            bench/programs
   network:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
