@@ -65,7 +65,7 @@ pub fn are_right(first: &Address, wanted_first: &Address, second: &Address, want
 #[inline(always)]
 #[total]
 pub fn may_take(now: i64, until: i64, price: u64, most: u64, held: u64, least: u64) -> u64
-    ensures time { result ≡ 0 → now ≤ until }
+    ensures time { result ≡ 0 → now ≤ℤ until }
     ensures price { result ≡ 0 → price ≤ most }
     ensures gets { result ≡ 0 → least ≤ held }
 {

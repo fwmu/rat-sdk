@@ -7,21 +7,21 @@ from std.Logic use ◌≢◌
 
 -- Two bytes, lowest first.
 abbrev pub short : List ℕ → ℕ → ℕ
-short data at = get_or data at 0 + 256 * get_or data (at + 1) 0
+short bytes at = get_or bytes at 0 + 256 * get_or bytes (at + 1) 0
 
 -- Where extension `i` starts: its kind, its size, then that many bytes.
 abbrev pub place : List ℕ → ℕ → ℕ
-place data zero = 166
-place data (suc i) = place data i + 4 + short data (place data i + 2)
+place bytes zero = 166
+place bytes (suc i) = place bytes i + 4 + short bytes (place bytes i + 2)
 
 -- There is an extension at `at`, and not the end of the list.
 abbrev pub Present : List ℕ → ℕ → Type 0
-Present data at = (at + 4 ≤ length data) × (short data at ≢ 0)
+Present bytes at = (at + 4 ≤ length bytes) × (short bytes at ≢ 0)
 
 -- Its kind is one of those that only describe the coin.
 abbrev pub Describes : List ℕ → ℕ → Type 0
-Describes data at = (18 ≤ short data at) × (short data at ≤ 23)
+Describes bytes at = (18 ≤ short bytes at) × (short bytes at ≤ 23)
 
 -- Every extension that a reader of the list comes to is one of those.
 abbrev pub Harmless : List ℕ → Type 0
-Harmless data = (k : ℕ) → ((j : ℕ) → j ≤ k → Present data (place data j)) → Describes data (place data k)
+Harmless bytes = (k : ℕ) → ((j : ℕ) → j ≤ k → Present bytes (place bytes j)) → Describes bytes (place bytes k)
