@@ -17,4 +17,4 @@ panic = "abort"
 [dependencies]
 rat-sdk = "0.2.0"
 [build-dependencies]
-rat-build = "0.1.0"
+rat-build = "0.1.1"

@@ -15,4 +15,4 @@ path = "solana.rs"
 [lints.rust]
 unexpected_cfgs = "allow"
 [build-dependencies]
-rat-build = { path = "../rat-build", version = "0.1.0" }
+rat-build = { path = "../rat-build", version = "0.1.1" }
