@@ -4,6 +4,7 @@
 
 pub mod args;
 pub mod cpi;
+mod extensions;
 pub mod input;
 pub mod log;
 pub mod pda;
@@ -11,6 +12,7 @@ pub mod state;
 pub mod system;
 pub mod sysvar;
 pub mod token;
+pub mod tokens;
 mod walk;
 
 pub use args::Args;
@@ -49,6 +51,8 @@ pub const ERR_TOKEN: u64 = 6;
 pub const ERR_RENT: u64 = 7;
 /// More than 16 seeds.
 pub const ERR_SEEDS: u64 = 8;
+/// The coin has a Token-2022 extension that isn't allowed.
+pub const ERR_EXTENSION: u64 = 9;
 
 /// The program's entrypoint. The first byte of the data picks the function, and that
 /// function's `Input<N>` says how many accounts it takes. `Input::data` is what follows the byte.

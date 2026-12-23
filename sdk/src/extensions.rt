@@ -1,0 +1,29 @@
+//! The extensions of a Token-2022 mint. `proofs/extensions` proves this code, and
+//! `proofs/same.py` checks that the two are the same.
+
+/// Two bytes, lowest first. In the proof the caller must show that both are there.
+#[inline(always)]
+fn short(data: &[u8], at: usize) -> usize {
+    data[at] as usize + 256 * data[at + 1] as usize
+}
+
+/// Whether the mint in `data` has only extensions that describe the coin: its metadata, and
+/// the group it is in. The others can take a fee, run another program, freeze or take tokens,
+/// or change a balance, so they are refused, and so is any that is new.
+///
+/// Each extension is its kind, its size and then that many bytes. Kind 0 is the end.
+#[inline(always)]
+pub fn harmless(data: &[u8]) -> bool {
+    let mut at = 166;
+    while at < data.len() && data.len() - at >= 4 {
+        let kind = short(data, at);
+        if kind == 0 {
+            return true;
+        }
+        if kind < 18 || kind > 23 {
+            return false;
+        }
+        at = at + 4 + short(data, at + 2);
+    }
+    true
+}

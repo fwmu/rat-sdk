@@ -11,6 +11,7 @@ use solana_signer::Signer;
 use solana_transaction::Transaction;
 
 const TOKEN: Pubkey = Pubkey::from_str_const("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA");
+const TOKEN_2022: Pubkey = Pubkey::from_str_const("TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb");
 const ASSOCIATED: Pubkey = Pubkey::from_str_const("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL");
 const SYSTEM: Pubkey = Pubkey::new_from_array([0; 32]);
 const NOW: i64 = 1_800_000_000;
@@ -65,8 +66,11 @@ impl Env {
         k
     }
     fn send(&mut self, accounts: Vec<AccountMeta>, data: Vec<u8>, by: &[&Keypair]) -> Out {
+        self.call(self.id, accounts, data, by)
+    }
+    fn call(&mut self, program_id: Pubkey, accounts: Vec<AccountMeta>, data: Vec<u8>, by: &[&Keypair]) -> Out {
         self.svm.expire_blockhash();
-        let m = Message::new(&[Instruction { program_id: self.id, accounts, data }], Some(&self.payer.pubkey()));
+        let m = Message::new(&[Instruction { program_id, accounts, data }], Some(&self.payer.pubkey()));
         let keys: Vec<&Keypair> = std::iter::once(&self.payer).chain(by.iter().copied()).collect();
         let done = self.svm.send_transaction(Transaction::new(&keys, m, self.svm.latest_blockhash()));
         match done {
@@ -207,6 +211,7 @@ pub fn run(escrow: &str, probe: &str) {
     assert!(gone(&e, &d));
     println!("  {n} attacks refused, and tokens sent to the vault don't lock it");
     parts(probe);
+    both_programs(probe);
 }
 
 fn number(b: &[u8]) -> u64 { u64::from_le_bytes(b.try_into().unwrap()) }
@@ -273,4 +278,125 @@ fn parts(so: &str) {
     assert_eq!(e.held(from), 60);
     println!("probe: `derive` {derive} and `hash` {hash} compute units");
     println!("probe: clock, rent, logs, addresses, stored state, closing, associated accounts and burning all match");
+}
+
+/// A new coin that `maker` controls, which the real token program sets up. Each entry of
+/// `extensions` is its size, then the instruction that starts it.
+fn coin_of(e: &mut Env, program: Pubkey, maker: Pubkey, extensions: &[(usize, Vec<u8>)]) -> Pubkey {
+    let at = Pubkey::new_unique();
+    let len = if extensions.is_empty() { 82 } else { 166 + extensions.iter().map(|(n, _)| 4 + n).sum::<usize>() };
+    e.put(at, vec![0; len], program);
+    let mut a = e.svm.get_account(&at).unwrap();
+    a.lamports = 1_000_000_000;
+    e.svm.set_account(at, a).unwrap();
+    for (_, start) in extensions { e.call(program, vec![w(at)], start.clone(), &[]).unwrap(); }
+    e.call(program, vec![w(at)], [&[20, 6][..], maker.as_ref(), &[1], maker.as_ref()].concat(), &[]).unwrap();
+    at
+}
+
+/// `tokens`, with coins of both token programs and with each extension.
+fn both_programs(so: &str) {
+    let mut e = Env::new(so);
+    let maker = e.wallet();
+    let k = maker.pubkey();
+    let (holder, holder_bump) = Pubkey::find_program_address(&[b"holder"], &e.id);
+    let key = k.to_bytes();
+    let pointer = |tag: u8| (64, [&[tag, 0][..], &key, &key].concat());
+    let some = [&[1][..], &key].concat();
+    // An account for `mint` that `owner` controls, made by the real program with all that the coin needs.
+    let account = |e: &mut Env, program: Pubkey, mint: Pubkey, owner: Pubkey| {
+        let (at, _) = Pubkey::find_program_address(&[owner.as_ref(), program.as_ref(), mint.as_ref()], &ASSOCIATED);
+        let payer = e.payer.pubkey();
+        e.call(ASSOCIATED, vec![AccountMeta::new(payer, true), w(at), r(owner), r(mint), r(SYSTEM), r(program)], vec![1], &[]).unwrap();
+        at
+    };
+    let amount = |e: &Env, at: Pubkey| number(&e.svm.get_account(&at).unwrap().data[64..72]);
+    let go = |e: &mut Env, program: Pubkey, mint: Pubkey, token: Pubkey| {
+        let (from, to) = (account(e, program, mint, k), account(e, program, mint, Pubkey::new_unique()));
+        e.call(program, vec![w(mint), w(from), s(&maker)], [&[7][..], &100u64.to_le_bytes()].concat(), &[&maker]).unwrap();
+        let (vault, bump) = Pubkey::find_program_address(&[b"vault", mint.as_ref()], &e.id);
+        let metas = vec![w(from), w(mint), w(to), s(&maker), w(vault), r(holder), r(token), r(SYSTEM)];
+        let done = e.send(metas, vec![10, bump, holder_bump], &[&maker]);
+        if done.is_ok() { assert_eq!([from, vault, to].map(|at| amount(e, at)), [70, 20, 10]); }
+        done
+    };
+
+    let mut units = vec![];
+    for (what, program, extensions) in [
+        ("SPL Token", TOKEN, vec![]),
+        ("Token-2022", TOKEN_2022, vec![]),
+        ("Token-2022 with a metadata pointer", TOKEN_2022, vec![pointer(39)]),
+        ("Token-2022 with all three pointers", TOKEN_2022, vec![pointer(39), pointer(40), pointer(41)]),
+    ] {
+        let mint = coin_of(&mut e, program, k, &extensions);
+        if extensions.len() == 1 {
+            // The metadata itself, whose size depends on the name.
+            let mut data = vec![210, 225, 30, 162, 88, 184, 77, 141];
+            for text in ["Rat", "RAT", "https://example.com/rat.json"] {
+                data.extend((text.len() as u32).to_le_bytes());
+                data.extend(text.as_bytes());
+            }
+            e.call(program, vec![w(mint), r(k), r(mint), s(&maker)], data, &[&maker]).unwrap();
+            assert_eq!(e.svm.get_account(&mint).unwrap().data[234], 19);
+        }
+        units.push(go(&mut e, program, mint, program).expect(what));
+        println!("  {what}: moves exactly what it's told");
+    }
+
+    let mut n = 0;
+    let zero = [0u8; 32];
+    let fee = (108, [&[26, 0][..], &some, &some, &100u16.to_le_bytes(), &u64::MAX.to_le_bytes()].concat());
+    for (what, extensions) in [
+        ("a transfer fee", vec![fee.clone()]),
+        ("a transfer fee behind a metadata pointer", vec![pointer(39), fee]),
+        ("a maker who can close the mint", vec![(32, [&[25][..], &some].concat())]),
+        ("confidential transfers", vec![(65, [&[27, 0][..], &key, &[1], &zero].concat())]),
+        ("tokens that can't be moved", vec![(0, vec![32])]),
+        ("accounts that start frozen", vec![(1, vec![28, 0, 2])]),
+        ("interest", vec![(52, [&[33, 0][..], &key, &500i16.to_le_bytes()].concat())]),
+        ("someone who can take anyone's tokens", vec![(32, [&[35][..], &key].concat())]),
+        ("a program that runs on each transfer", vec![(64, [&[36, 0][..], &key, &key].concat())]),
+        ("a scaled balance", vec![(56, [&[43, 0][..], &key, &2f64.to_le_bytes()].concat())]),
+        ("a pause button", vec![(33, [&[44, 0][..], &key].concat())]),
+    ] {
+        let mint = coin_of(&mut e, TOKEN_2022, k, &extensions);
+        assert_eq!(e.send(vec![r(mint), r(TOKEN_2022)], vec![12], &[]), custom(9), "{what}");
+        n += 1;
+        println!("  x a coin with {what}: refused");
+    }
+    let mint = coin_of(&mut e, TOKEN_2022, k, &[pointer(39)]);
+    let real = e.svm.get_account(&mint).unwrap().data;
+    let mut fake = |what: &str, change: &dyn Fn(&mut Vec<u8>), owner: Pubkey, token: Pubkey, code: u32| {
+        let (at, mut data) = (Pubkey::new_unique(), real.clone());
+        change(&mut data);
+        e.put(at, data, owner);
+        assert_eq!(e.send(vec![r(at), r(token)], vec![12], &[]), custom(code), "{what}");
+        n += 1;
+        println!("  x {what}: refused");
+    };
+    let none = |_: &mut Vec<u8>| ();
+    fake("an extension that doesn't exist yet", &|d| d[166] = 99, TOKEN_2022, TOKEN_2022, 9);
+    fake("a kind above 255", &|d| d[167] = 1, TOKEN_2022, TOKEN_2022, 9);
+    fake("a mint that another program owns", &none, Pubkey::new_unique(), TOKEN_2022, 6);
+    fake("a Token-2022 mint with SPL Token", &none, TOKEN_2022, TOKEN, 6);
+    fake("a program that isn't a token program", &none, TOKEN_2022, Pubkey::new_unique(), 6);
+    fake("a token account as the mint", &|d| d[165] = 2, TOKEN_2022, TOKEN_2022, 6);
+    fake("a mint that isn't set up", &|d| d[45] = 0, TOKEN_2022, TOKEN_2022, 6);
+    fake("a multisig as the mint", &|d| d.resize(355, 0), TOKEN_2022, TOKEN_2022, 6);
+    // With a fee, `transfer` must refuse too, not only `coin`.
+    let mint = coin_of(&mut e, TOKEN_2022, k, &[(32, [&[35][..], &key].concat())]);
+    assert_eq!(go(&mut e, TOKEN_2022, mint, TOKEN_2022), custom(9));
+
+    for program in [TOKEN, TOKEN_2022] {
+        let (mint, to) = (Keypair::new(), Pubkey::new_unique());
+        let (own, _) = Pubkey::find_program_address(&[k.as_ref(), program.as_ref(), mint.pubkey().as_ref()], &ASSOCIATED);
+        let payer = e.wallet();
+        let metas = vec![s(&payer), s(&maker), s(&mint), w(own), r(SYSTEM), r(program), r(ASSOCIATED), w(to)];
+        e.send(metas, vec![11], &[&payer, &maker, &mint]).unwrap();
+        // Token-2022 adds a mark to accounts at this address, which makes them five bytes longer.
+        let len = if program == TOKEN { 165 } else { 170 };
+        assert_eq!(e.lamports(to), e.svm.minimum_balance_for_rent_exemption(len));
+        assert!(e.svm.get_account(&own).is_none());
+    }
+    println!("tokens: both programs work, {n} coins and fakes refused, {units:?} compute units");
 }

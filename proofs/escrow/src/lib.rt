@@ -1,0 +1,79 @@
+//! `escrow/src/checks.rt` with contracts. The bodies of `refuse` and `same` differ.
+
+pub type Address = [u8; 32];
+
+pub const NOT_SIGNED: u64 = 10;
+pub const WRONG_ACCOUNT: u64 = 11;
+pub const NOTHING: u64 = 12;
+pub const TOO_LATE: u64 = 13;
+pub const WORSE_PRICE: u64 = 14;
+
+#[inline(always)]
+#[total]
+pub fn refuse(code: u64) -> u64
+    ensures { result ≡ code }
+{
+    code
+}
+
+#[inline(always)]
+#[total]
+pub fn same(a: &Address, b: &Address) -> bool
+    ensures { result ≡ true → specs.Same a.now b.now 32 }
+{
+    let mut i = 0;
+    while i < 32 {
+        if a[i] != b[i] {
+            return false;
+        }
+        i += 1;
+    }
+    true
+}
+
+/// The maker signed, and both amounts are something.
+#[inline(always)]
+#[total]
+pub fn may_make(signed: bool, give: u64, price: u64) -> u64
+    ensures signed { result ≡ 0 → signed ≡ true }
+    ensures some { result ≡ 0 → (0 < give) × (0 < price) }
+{
+    if !signed {
+        return refuse(NOT_SIGNED);
+    }
+    if give == 0 || price == 0 {
+        return refuse(NOTHING);
+    }
+    0
+}
+
+/// Both of these accounts are the ones that they should be.
+#[inline(always)]
+#[total]
+pub fn are_right(first: &Address, wanted_first: &Address, second: &Address, wanted_second: &Address) -> u64
+    ensures first { result ≡ 0 → specs.Same first.now wanted_first.now 32 }
+    ensures second { result ≡ 0 → specs.Same second.now wanted_second.now 32 }
+{
+    if !same(first, wanted_first) || !same(second, wanted_second) {
+        return refuse(WRONG_ACCOUNT);
+    }
+    0
+}
+
+/// It isn't too late, and the taker pays no more and gets no less than they said. The maker can
+/// cancel and make another offer at the same address, which is why the taker says it.
+#[inline(always)]
+#[total]
+pub fn may_take(now: i64, until: i64, price: u64, most: u64, held: u64, least: u64) -> u64
+    ensures time { result ≡ 0 → now ≤ until }
+    ensures price { result ≡ 0 → price ≤ most }
+    ensures gets { result ≡ 0 → least ≤ held }
+{
+    if now > until {
+        return refuse(TOO_LATE);
+    }
+    if price > most || held < least {
+        return refuse(WORSE_PRICE);
+    }
+    0
+}

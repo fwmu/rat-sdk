@@ -1,4 +1,4 @@
-//! The SPL Token program. Token-2022 is not supported.
+//! The SPL Token program. For Token-2022 as well, see `tokens`.
 use core::mem::MaybeUninit;
 
 use crate::{cpi::{invoke, invoke_three, invoke_two}, refuse, same, system::SYSTEM, Account, Address, ERR_TOKEN};
@@ -46,6 +46,12 @@ pub fn holding(account: &Account) -> Result<Holding<'_>, u64> {
     if !same(account.owner(), &TOKEN) || data.len() != 165 || data[108] != 1 {
         return Err(refuse(ERR_TOKEN));
     }
+    read_holding(data)
+}
+
+/// `data` must have been checked.
+#[inline(always)]
+pub(crate) fn read_holding(data: &[u8]) -> Result<Holding<'_>, u64> {
     Ok(Holding { mint: part(data, 0)?, authority: part(data, 32)?, amount: u64::from_le_bytes(*part(data, 64)?) })
 }
 
@@ -62,6 +68,12 @@ pub fn coin(mint: &Account) -> Result<Coin, u64> {
     if !same(mint.owner(), &TOKEN) || data.len() != 82 || data[45] != 1 {
         return Err(refuse(ERR_TOKEN));
     }
+    read_coin(data)
+}
+
+/// `data` must have been checked.
+#[inline(always)]
+pub(crate) fn read_coin(data: &[u8]) -> Result<Coin, u64> {
     Ok(Coin { supply: u64::from_le_bytes(*part(data, 36)?), decimals: data[44] })
 }
 
@@ -97,21 +109,31 @@ pub fn transfer(
 /// `mint` must be a new account of `MINT_SPACE` bytes that the token program owns.
 #[inline(always)]
 pub fn initialize_mint(mint: &mut Account, decimals: u8, authority: &Address) -> Result<(), u64> {
+    initialize_mint_by(&TOKEN, mint, decimals, authority)
+}
+
+#[inline(always)]
+pub(crate) fn initialize_mint_by(program: &Address, mint: &mut Account, decimals: u8, authority: &Address) -> Result<(), u64> {
     let mut data = [0u8; 35];
     data[0] = 20;
     data[1] = decimals;
     data[2..34].copy_from_slice(authority);
-    invoke(&TOKEN, [mint], [(true, false)], &data, &[])
+    invoke(program, [mint], [(true, false)], &data, &[])
 }
 
 /// Makes `account` hold tokens of `mint` that `authority` may move.
 /// `account` must be a new account of `ACCOUNT_SPACE` bytes that the token program owns.
 #[inline(always)]
 pub fn initialize_account(account: &mut Account, mint: &mut Account, authority: &Address) -> Result<(), u64> {
+    initialize_account_by(&TOKEN, account, mint, authority)
+}
+
+#[inline(always)]
+pub(crate) fn initialize_account_by(program: &Address, account: &mut Account, mint: &mut Account, authority: &Address) -> Result<(), u64> {
     let mut data = [0u8; 33];
     data[0] = 18;
     data[1..].copy_from_slice(authority);
-    invoke_two(&TOKEN, (account, true, false), (mint, false, false), &data, &[])
+    invoke_two(program, (account, true, false), (mint, false, false), &data, &[])
 }
 
 /// Makes new tokens. `authority` signs, or `signers` holds its seeds if it's this program's.
@@ -123,14 +145,31 @@ pub fn mint_to(
     amount: u64,
     signers: &[&[&[u8]]],
 ) -> Result<(), u64> {
+    mint_to_by(&TOKEN, mint, to, authority, amount, signers)
+}
+
+#[inline(always)]
+pub(crate) fn mint_to_by(
+    program: &Address,
+    mint: &mut Account,
+    to: &mut Account,
+    authority: &mut Account,
+    amount: u64,
+    signers: &[&[&[u8]]],
+) -> Result<(), u64> {
     let data = Amount::new(7, amount);
-    invoke_three(&TOKEN, (mint, true, false), (to, true, false), (authority, false, true), data.bytes(), signers)
+    invoke_three(program, (mint, true, false), (to, true, false), (authority, false, true), data.bytes(), signers)
 }
 
 /// Fixes the supply of `mint` forever. `authority` signs, as for `mint_to`.
 #[inline(always)]
 pub fn end_minting(mint: &mut Account, authority: &mut Account, signers: &[&[&[u8]]]) -> Result<(), u64> {
-    invoke_two(&TOKEN, (mint, true, false), (authority, false, true), &[6, 0, 0], signers)
+    end_minting_by(&TOKEN, mint, authority, signers)
+}
+
+#[inline(always)]
+pub(crate) fn end_minting_by(program: &Address, mint: &mut Account, authority: &mut Account, signers: &[&[&[u8]]]) -> Result<(), u64> {
+    invoke_two(program, (mint, true, false), (authority, false, true), &[6, 0, 0], signers)
 }
 
 /// Destroys tokens of `from`. `authority` signs, or `signers` holds its seeds if it's this program's.
@@ -142,8 +181,20 @@ pub fn burn(
     amount: u64,
     signers: &[&[&[u8]]],
 ) -> Result<(), u64> {
+    burn_by(&TOKEN, from, mint, authority, amount, signers)
+}
+
+#[inline(always)]
+pub(crate) fn burn_by(
+    program: &Address,
+    from: &mut Account,
+    mint: &mut Account,
+    authority: &mut Account,
+    amount: u64,
+    signers: &[&[&[u8]]],
+) -> Result<(), u64> {
     let data = Amount::new(8, amount);
-    invoke_three(&TOKEN, (from, true, false), (mint, true, false), (authority, false, true), data.bytes(), signers)
+    invoke_three(program, (from, true, false), (mint, true, false), (authority, false, true), data.bytes(), signers)
 }
 
 /// Deletes a token account that holds no tokens, and gives its lamports to `to`.
@@ -151,7 +202,12 @@ pub fn burn(
 /// `holding` finds there first.
 #[inline(always)]
 pub fn close(account: &mut Account, to: &mut Account, authority: &mut Account, signers: &[&[&[u8]]]) -> Result<(), u64> {
-    invoke_three(&TOKEN, (account, true, false), (to, true, false), (authority, false, true), &[9], signers)
+    close_by(&TOKEN, account, to, authority, signers)
+}
+
+#[inline(always)]
+pub(crate) fn close_by(program: &Address, account: &mut Account, to: &mut Account, authority: &mut Account, signers: &[&[&[u8]]]) -> Result<(), u64> {
+    invoke_three(program, (account, true, false), (to, true, false), (authority, false, true), &[9], signers)
 }
 
 /// ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL
@@ -171,8 +227,21 @@ pub fn create_associated(
     system: &mut Account,
     token: &mut Account,
 ) -> Result<(), u64> {
+    create_associated_by(&TOKEN, payer, account, owner, mint, system, token)
+}
+
+#[inline(always)]
+pub(crate) fn create_associated_by(
+    program: &Address,
+    payer: &mut Account,
+    account: &mut Account,
+    owner: &mut Account,
+    mint: &mut Account,
+    system: &mut Account,
+    token: &mut Account,
+) -> Result<(), u64> {
     // The callee is given these, so it must be the real ones that it is given.
-    if !same(system.key(), &SYSTEM) || !same(token.key(), &TOKEN) {
+    if !same(system.key(), &SYSTEM) || !same(token.key(), program) {
         return Err(refuse(ERR_TOKEN));
     }
     let read = (false, false);

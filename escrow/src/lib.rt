@@ -5,13 +5,9 @@
 //! `offer` is the address for ["offer", maker, id], and `vault` for ["vault", offer].
 #![dialect(Rust)]
 #![targets("x86_64-linux")]
-use rat_sdk::{instructions, refuse, same, state, state::State, system, sysvar, token, Account, Address, Args, Input, I64, U64};
-
-pub const NOT_SIGNED: u64 = 10;
-pub const WRONG_ACCOUNT: u64 = 11;
-pub const NOTHING: u64 = 12;
-pub const TOO_LATE: u64 = 13;
-pub const WORSE_PRICE: u64 = 14;
+mod checks;
+use checks::{are_right, may_make, may_take, NOT_SIGNED};
+use rat_sdk::{instructions, refuse, state, state::State, system, sysvar, token, Account, Address, Args, Input, I64, U64};
 
 state! {
     struct Offer = 1 {
@@ -41,8 +37,7 @@ fn make(input: Input<7>) -> Result<(), u64> {
     let (bump, vault_bump, id) = ([args.u8()?], [args.u8()?], *args.bytes::<8>()?);
     let (give, price, wanted, until) = (args.u64()?, args.u64()?, *args.address()?, args.i64()?);
     args.end()?;
-    if !maker.is_signer() { return Err(refuse(NOT_SIGNED)); }
-    if give == 0 || price == 0 { return Err(refuse(NOTHING)); }
+    yes(may_make(maker.is_signer(), give, price))?;
 
     let (maker_key, offer_key, vault_key) = (*maker.key(), *offer.key(), *vault.key());
     // These fail unless the seeds give `offer` and `vault`.
@@ -72,12 +67,10 @@ fn take(input: Input<8>) -> Result<(), u64> {
     if !taker.is_signer() { return Err(refuse(NOT_SIGNED)); }
 
     let deal = *offer.load::<Offer>(input.program)?;
-    if !same(&deal.maker, maker.key()) || !same(&deal.vault, vault.key()) { return Err(refuse(WRONG_ACCOUNT)); }
+    yes(are_right(maker.key(), &deal.maker, vault.key(), &deal.vault))?;
     let paid = token::holding(&maker_gets)?;
-    if !same(paid.authority, &deal.maker) || !same(paid.mint, &deal.mint) { return Err(refuse(WRONG_ACCOUNT)); }
-    if sysvar::clock().time > deal.until.get() { return Err(refuse(TOO_LATE)); }
-    // The maker can cancel and make another offer at the same address, so the taker says what they agreed to.
-    if deal.price.get() > most || token::holding(&vault)?.amount < least { return Err(refuse(WORSE_PRICE)); }
+    yes(are_right(paid.authority, &deal.maker, paid.mint, &deal.mint))?;
+    yes(may_take(sysvar::clock().time, deal.until.get(), deal.price.get(), most, token::holding(&vault)?.amount, least))?;
 
     token::transfer(&mut taker_pays, &mut maker_gets, &mut taker, deal.price.get(), &[])?;
     finish(deal, offer, &mut vault, &mut taker_gets, &mut maker)
@@ -91,8 +84,14 @@ fn cancel(input: Input<5>) -> Result<(), u64> {
     Args::new(input.data).end()?;
     if !maker.is_signer() { return Err(refuse(NOT_SIGNED)); }
     let deal = *offer.load::<Offer>(input.program)?;
-    if !same(&deal.maker, maker.key()) || !same(&deal.vault, vault.key()) { return Err(refuse(WRONG_ACCOUNT)); }
+    yes(are_right(maker.key(), &deal.maker, vault.key(), &deal.vault))?;
     finish(deal, offer, &mut vault, &mut tokens, &mut maker)
+}
+
+/// Turns an answer from `checks` into a result.
+#[inline(always)]
+fn yes(answer: u64) -> Result<(), u64> {
+    if answer == 0 { Ok(()) } else { Err(answer) }
 }
 
 /// Sends what the vault holds to `to`, then deletes the vault and the offer. The maker paid for both.

@@ -1,0 +1,154 @@
+//! Coins of either token program: SPL Token or Token-2022.
+//!
+//! A Token-2022 coin can take a fee from each transfer, run another program, or let someone
+//! take tokens from any account. `coin` and `transfer` refuse all of those with
+//! `ERR_EXTENSION`, so an amount that is sent is the amount that arrives, and tokens that a
+//! program holds stay there. As with SPL Token, a coin's maker may still be able to freeze accounts.
+//!
+//! If a program only needs SPL Token, `token` costs less.
+use crate::{cpi::invoke, extensions::harmless, refuse, same, token::{self, Coin, Holding, TOKEN}, Account, Address, ERR_EXTENSION, ERR_TOKEN};
+
+/// TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb
+pub const TOKEN_2022: Address = [
+    6, 221, 246, 225, 238, 117, 143, 222, 24, 66, 93, 188, 228, 108, 205, 218, 182, 26, 252, 77, 131, 185, 13, 39, 254,
+    189, 249, 40, 216, 161, 139, 252,
+];
+
+/// One of the two token programs. There is no other way to make this than `program`, so none
+/// of the calls below can reach a program that only looks like one.
+#[derive(Clone, Copy)]
+pub struct Program(&'static Address);
+
+/// The token program that this account is. It's an error if it's neither.
+#[inline(always)]
+pub fn program(account: &Account) -> Result<Program, u64> {
+    if same(account.key(), &TOKEN) {
+        return Ok(Program(&TOKEN));
+    }
+    if same(account.key(), &TOKEN_2022) {
+        return Ok(Program(&TOKEN_2022));
+    }
+    Err(refuse(ERR_TOKEN))
+}
+
+/// Whether `data` is as long as `base`, or has extensions and says that it is of this `kind`.
+/// Nothing that has extensions is 355 bytes, which is how long a multisig is.
+#[inline(always)]
+fn fits(data: &[u8], base: usize, kind: u8) -> bool {
+    data.len() == base || (data.len() > 165 && data.len() != 355 && data[165] == kind)
+}
+
+impl Program {
+    /// Its address, such as for the owner in `system::create`.
+    #[inline(always)]
+    pub fn key(&self) -> &'static Address {
+        self.0
+    }
+
+    /// Reads a token account. It's an error if it isn't one of this program's, or if it's frozen.
+    #[inline(always)]
+    pub fn holding<'a>(&self, account: &'a Account) -> Result<Holding<'a>, u64> {
+        let data = account.data();
+        if !same(account.owner(), self.0) || !fits(data, 165, 2) || data[108] != 1 {
+            return Err(refuse(ERR_TOKEN));
+        }
+        token::read_holding(data)
+    }
+
+    /// Reads a mint. It's an error if it isn't one of this program's, or if the coin has an
+    /// extension that isn't harmless.
+    #[inline(always)]
+    pub fn coin(&self, mint: &Account) -> Result<Coin, u64> {
+        let data = mint.data();
+        if !same(mint.owner(), self.0) || !fits(data, 82, 1) || data[45] != 1 {
+            return Err(refuse(ERR_TOKEN));
+        }
+        if !harmless(data) {
+            return Err(refuse(ERR_EXTENSION));
+        }
+        token::read_coin(data)
+    }
+
+    /// Moves exactly `amount` tokens. `authority` signs, or `signers` holds its seeds if it's
+    /// this program's. It checks the coin with `coin` first.
+    #[inline(always)]
+    pub fn transfer(
+        &self,
+        from: &mut Account,
+        mint: &mut Account,
+        to: &mut Account,
+        authority: &mut Account,
+        amount: u64,
+        signers: &[&[&[u8]]],
+    ) -> Result<(), u64> {
+        let decimals = self.coin(mint)?.decimals;
+        let mut data = [12u8; 10];
+        data[1..9].copy_from_slice(&amount.to_le_bytes());
+        data[9] = decimals;
+        invoke(self.0, [from, mint, to, authority], [(true, false), (false, false), (true, false), (false, true)], &data, signers)
+    }
+
+    /// As `token::initialize_mint`.
+    #[inline(always)]
+    pub fn initialize_mint(&self, mint: &mut Account, decimals: u8, authority: &Address) -> Result<(), u64> {
+        token::initialize_mint_by(self.0, mint, decimals, authority)
+    }
+
+    /// As `token::initialize_account`. `token::ACCOUNT_SPACE` is right for any coin that `coin` accepts.
+    #[inline(always)]
+    pub fn initialize_account(&self, account: &mut Account, mint: &mut Account, authority: &Address) -> Result<(), u64> {
+        self.coin(mint)?;
+        token::initialize_account_by(self.0, account, mint, authority)
+    }
+
+    /// As `token::mint_to`.
+    #[inline(always)]
+    pub fn mint_to(
+        &self,
+        mint: &mut Account,
+        to: &mut Account,
+        authority: &mut Account,
+        amount: u64,
+        signers: &[&[&[u8]]],
+    ) -> Result<(), u64> {
+        token::mint_to_by(self.0, mint, to, authority, amount, signers)
+    }
+
+    /// As `token::end_minting`.
+    #[inline(always)]
+    pub fn end_minting(&self, mint: &mut Account, authority: &mut Account, signers: &[&[&[u8]]]) -> Result<(), u64> {
+        token::end_minting_by(self.0, mint, authority, signers)
+    }
+
+    /// As `token::burn`.
+    #[inline(always)]
+    pub fn burn(
+        &self,
+        from: &mut Account,
+        mint: &mut Account,
+        authority: &mut Account,
+        amount: u64,
+        signers: &[&[&[u8]]],
+    ) -> Result<(), u64> {
+        token::burn_by(self.0, from, mint, authority, amount, signers)
+    }
+
+    /// As `token::close`.
+    #[inline(always)]
+    pub fn close(&self, account: &mut Account, to: &mut Account, authority: &mut Account, signers: &[&[&[u8]]]) -> Result<(), u64> {
+        token::close_by(self.0, account, to, authority, signers)
+    }
+    /// As `token::create_associated`.
+    #[inline(always)]
+    pub fn create_associated(
+        &self,
+        payer: &mut Account,
+        account: &mut Account,
+        owner: &mut Account,
+        mint: &mut Account,
+        system: &mut Account,
+        token: &mut Account,
+    ) -> Result<(), u64> {
+        token::create_associated_by(self.0, payer, account, owner, mint, system, token)
+    }
+}

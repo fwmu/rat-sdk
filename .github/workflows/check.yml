@@ -107,7 +107,7 @@ jobs:
           copy starter starter/template/src
           cd proofs && bazel build --disk_cache ~/bazel-disk --color=no --curses=no --show_progress_rate_limit=30 //programs/...
       - name: Prove the rules
-        run: cd proofs && bazel build --disk_cache ~/bazel-disk --color=no --curses=no --show_progress_rate_limit=30 --keep_going //rules //walk //checks //curve
+        run: cd proofs && bazel build --disk_cache ~/bazel-disk --color=no --curses=no --show_progress_rate_limit=30 --keep_going //rules //walk //checks //curve //extensions //escrow
       - name: Broken code must not prove
         run: |
           cd proofs

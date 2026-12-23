@@ -1,7 +1,7 @@
 //! Calls the parts of rat-sdk that the example programs don't, and logs what they return.
 #![dialect(Rust)]
 #![targets("x86_64-linux")]
-use rat_sdk::{instructions, log, pda, refuse, same, state, state::State, system, sysvar, token, Address, Args, Input, U64};
+use rat_sdk::{instructions, log, pda, refuse, same, state, state::State, system, sysvar, token, tokens, Address, Args, Input, U64};
 
 state! {
     struct Counter = 7 { owner: Address, count: U64 }
@@ -21,6 +21,9 @@ instructions! {
     7 => burn,
     8 => only_derive,
     9 => only_hash,
+    10 => send_exactly,
+    11 => new_coin,
+    12 => read_coin,
 }
 
 fn clock_and_rent(input: Input<1>) -> Result<(), u64> {
@@ -99,4 +102,45 @@ fn only_hash(input: Input<1>) -> Result<(), u64> {
     let made = pda::hash(&[b"counter", input.accounts[0].key(), input.data], input.program)?;
     if made[0] == made[1] && made[2] == made[3] { return Err(refuse(25)); }
     Ok(())
+}
+
+/// Opens a vault that `holder`, an address of this program, controls. Sends 30 there and 10 of those on to `to`.
+fn send_exactly(input: Input<8>) -> Result<(), u64> {
+    let [mut from, mut mint, mut to, mut owner, mut vault, mut holder, token, _system] = input.accounts;
+    let mut args = Args::new(input.data);
+    let (bump, holder_bump) = ([args.u8()?], [args.u8()?]);
+    args.end()?;
+    let tokens = tokens::program(&token)?;
+    let mint_key = *mint.key();
+    system::create(&mut owner, &mut vault, token::ACCOUNT_SPACE, tokens.key(), &[&[b"vault", &mint_key, &bump]])?;
+    tokens.initialize_account(&mut vault, &mut mint, holder.key())?;
+    let before = tokens.holding(&to)?.amount;
+    tokens.transfer(&mut from, &mut mint, &mut vault, &mut owner, 30, &[])?;
+    let held = tokens.holding(&vault)?;
+    if held.amount != 30 || !same(held.authority, holder.key()) || !same(held.mint, &mint_key) { return Err(refuse(26)); }
+    tokens.transfer(&mut vault, &mut mint, &mut to, &mut holder, 10, &[&[b"holder", &holder_bump]])?;
+    if tokens.holding(&to)?.amount - before != 10 { return Err(refuse(27)); }
+    Ok(())
+}
+
+/// Makes a coin, mints 50 to its maker's associated account and fixes the supply. Then burns them and closes that account.
+fn new_coin(input: Input<8>) -> Result<(), u64> {
+    let [mut payer, mut maker, mut mint, mut account, mut system, mut token, _associated, mut to] = input.accounts;
+    let tokens = tokens::program(&token)?;
+    system::create(&mut payer, &mut mint, token::MINT_SPACE, tokens.key(), &[])?;
+    tokens.initialize_mint(&mut mint, 3, maker.key())?;
+    tokens.create_associated(&mut payer, &mut account, &mut maker, &mut mint, &mut system, &mut token)?;
+    tokens.mint_to(&mut mint, &mut account, &mut maker, 50, &[])?;
+    tokens.end_minting(&mut mint, &mut maker, &[])?;
+    let coin = tokens.coin(&mint)?;
+    if coin.supply != 50 || coin.decimals != 3 || tokens.holding(&account)?.amount != 50 { return Err(refuse(28)); }
+    tokens.burn(&mut account, &mut mint, &mut maker, 50, &[])?;
+    if tokens.coin(&mint)?.supply != 0 { return Err(refuse(29)); }
+    tokens.close(&mut account, &mut to, &mut maker, &[])
+}
+
+/// Only reads a coin, to see which ones are refused.
+fn read_coin(input: Input<2>) -> Result<(), u64> {
+    let [mint, token] = input.accounts;
+    tokens::program(&token)?.coin(&mint).map(|_| ())
 }

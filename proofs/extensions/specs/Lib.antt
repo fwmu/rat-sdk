@@ -1,0 +1,27 @@
+-- How Token-2022 lists the extensions of a mint.
+
+from Prim.Native.Nat use ℕ, zero, suc, ◌+◌, ◌*◌, ◌≤◌
+from std.List use List
+from native.List use length, get_or
+from std.Logic use ◌≢◌
+
+-- Two bytes, lowest first.
+abbrev pub short : List ℕ → ℕ → ℕ
+short data at = get_or data at 0 + 256 * get_or data (at + 1) 0
+
+-- Where extension `i` starts: its kind, its size, then that many bytes.
+abbrev pub place : List ℕ → ℕ → ℕ
+place data zero = 166
+place data (suc i) = place data i + 4 + short data (place data i + 2)
+
+-- There is an extension at `at`, and not the end of the list.
+abbrev pub Present : List ℕ → ℕ → Type 0
+Present data at = (at + 4 ≤ length data) × (short data at ≢ 0)
+
+-- Its kind is one of those that only describe the coin.
+abbrev pub Describes : List ℕ → ℕ → Type 0
+Describes data at = (18 ≤ short data at) × (short data at ≤ 23)
+
+-- Every extension that a reader of the list comes to is one of those.
+abbrev pub Harmless : List ℕ → Type 0
+Harmless data = (k : ℕ) → ((j : ℕ) → j ≤ k → Present data (place data j)) → Describes data (place data k)
