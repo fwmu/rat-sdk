@@ -14,5 +14,5 @@ harmless = record {
     i : ℕ;
     here : now.at ≡ place now.data.now i;
     clean : (j : ℕ) → j < i → Describes now.data.now (place now.data.now j) };
-  loop-at-measure = λ now. length now.data.now - now.at;
+  loop-at-measure = λ now. length now.data - now.at;
 }
