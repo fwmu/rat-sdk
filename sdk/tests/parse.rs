@@ -212,7 +212,8 @@ fn stores_loads_and_closes() {
 
     assert_eq!(call(&mut a, &[], &id), rat_sdk::ERR_DATA);
     assert_eq!(call(&mut a, &[9], &id), rat_sdk::ERR_DATA);
-    for n in 1..write.len() {
+    // Miri is slow, so there it tries fewer lengths.
+    for n in (1..write.len()).step_by(if cfg!(miri) { 9 } else { 1 }) {
         assert_eq!(call(&mut a, &write[..n], &id), rat_sdk::ERR_DATA);
     }
     assert_eq!(call(&mut a, &[&write[..], &[0]].concat(), &id), rat_sdk::ERR_DATA);
