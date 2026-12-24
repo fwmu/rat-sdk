@@ -4,7 +4,7 @@ on:
   push:
     paths: [proofs/scute/**, proofs/curve/**, .github/workflows/scute.yml]
 permissions:
-  contents: read
+  contents: write
 jobs:
   prove:
     runs-on: ubuntu-24.04
@@ -35,7 +35,11 @@ jobs:
           cd "$RUNNER_TEMP/launch_curve" && rat publish --to ../den
           cd ../den && git add -A && git status --short && cat index/launch_curve.json
           mkdir "$RUNNER_TEMP/out" && cp --parents index/launch_curve.json pkg/launch_curve/* "$RUNNER_TEMP/out"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: den
-          path: ${{ runner.temp }}/out
+      # So that the pull request can be made from exactly these files.
+      - name: Keep them on a branch
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP/out" && git init -q && git add -A
+          git -c user.name=anon -c user.email=319789425+quantmemetrader@users.noreply.github.com commit -qm "launch_curve for the den"
+          git push -qf "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY" HEAD:refs/heads/den-files
