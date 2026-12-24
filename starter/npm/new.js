@@ -42,7 +42,7 @@ if (existsSync(name)) {
 }
 cpSync(fileURLToPath(new URL("template", import.meta.url)), name, { recursive: true });
 renameSync(join(name, "gitignore"), join(name, ".gitignore"));
-for (const file of ["Cargo.toml", "README.md", "package.json", "test.js"]) {
+for (const file of [".github/workflows/preview.yml", "Cargo.toml", "README.md", "package.json", "test.js"]) {
   const path = join(name, file);
   const text = readFileSync(path, "utf8").replaceAll("my-program", name).replaceAll("my_program", name.replaceAll("-", "_"));
   writeFileSync(path, text);

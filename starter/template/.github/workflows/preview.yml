@@ -1,0 +1,29 @@
+# Every pull request gets its own copy of the program, live on devnet, and a comment with the link.
+# Draft (https://0tx.io/draft) lends the SOL. It needs no wallet and no secret.
+name: Devnet preview
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+concurrency:
+  group: preview-${{ github.event.pull_request.number }}
+permissions:
+  actions: read
+  contents: read
+  pull-requests: write
+jobs:
+  preview:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: 0sumTX/draft-preview@v1
+        with:
+          install-sbf: true
+          build-cmd: npm run build
+          # The program goes up only if its test passes.
+          verify-cmd: npm install --no-audit --no-fund && npm test
+          so-path: target/deploy/my_program.so
+          max-bytes: 196608
