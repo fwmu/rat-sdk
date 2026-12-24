@@ -1,0 +1,31 @@
+# The workflow that the starter comes with, run on a fresh starter.
+name: preview
+on:
+  pull_request:
+    paths: [starter/**, .github/workflows/preview.yml]
+    types: [opened, synchronize, reopened, closed]
+concurrency:
+  group: preview-${{ github.event.pull_request.number }}
+permissions:
+  actions: read
+  contents: read
+  pull-requests: write
+jobs:
+  preview:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: starter/copy.sh && node starter/npm/new.js my-program
+      - uses: 0sumTX/draft-preview@v1
+        with:
+          working-directory: my-program
+          install-sbf: true
+          build-cmd: npm run build
+          # The program goes up only if its test passes.
+          verify-cmd: npm install --no-audit --no-fund && npm test
+          so-path: target/deploy/my_program.so
+          max-bytes: 196608
