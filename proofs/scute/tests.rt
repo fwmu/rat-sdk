@@ -6,10 +6,13 @@ mod tests {
     #[test]
     fn there_and_back() {
         match buy(START_SOL, START_TOKENS, 1_000_000, 29) {
-            Ok(b) => {
-                assert!(b.moved == 28 && b.fee == 1);
-                match sell(b.sol, b.tokens, 1_000_000, 26) {
-                    Ok(s) => assert!(s.moved == 27 && s.fee == 1 && s.tokens == START_TOKENS),
+            Ok(Trade { sol, tokens, moved, fee }) => {
+                assert!(moved == 28 && fee == 1);
+                match sell(sol, tokens, 1_000_000, 26) {
+                    Ok(Trade { sol, tokens, moved, fee }) => {
+                        assert!(sol == START_SOL + 1 && tokens == START_TOKENS);
+                        assert!(moved == 27 && fee == 1);
+                    }
                     Err(_) => assert!(false),
                 }
             }
@@ -20,7 +23,7 @@ mod tests {
     #[test]
     fn too_dear() {
         match buy(START_SOL, START_TOKENS, 1_000_000, 28) {
-            Ok(_) => assert!(false),
+            Ok(Trade { sol: _, tokens: _, moved: _, fee: _ }) => assert!(false),
             Err(e) => assert!(e == BAD_PRICE),
         }
     }

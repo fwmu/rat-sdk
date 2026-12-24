@@ -23,6 +23,7 @@ jobs:
       - if: ${{ !cancelled() }}
         run: cd "$RUNNER_TEMP/launch_curve" && rat prove
       - name: A broken price must not prove
+        if: ${{ !cancelled() }}
         run: |
           cp -r "$RUNNER_TEMP/launch_curve" "$RUNNER_TEMP/broken" && cd "$RUNNER_TEMP/broken"
           sed -i 's/sol, left) + 1;/sol, left);/' src/lib.rt
