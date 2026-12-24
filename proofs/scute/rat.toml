@@ -1,0 +1,8 @@
+[package]
+name = "launch_curve"
+version = "0.1.0"
+description = "Prices for a pump.fun-style launchpad. No buy or sell can lower the curve's SOL times its tokens. Where the curve starts and ends is fixed"
+license = "Apache-2.0"
+repository = "https://github.com/fwmu/rat-sdk"
+
+[dependencies]

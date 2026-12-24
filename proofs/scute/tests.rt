@@ -1,0 +1,27 @@
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn there_and_back() {
+        match buy(START_SOL, START_TOKENS, 1_000_000, 29) {
+            Ok(b) => {
+                assert!(b.moved == 28 && b.fee == 1);
+                match sell(b.sol, b.tokens, 1_000_000, 26) {
+                    Ok(s) => assert!(s.moved == 27 && s.fee == 1 && s.tokens == START_TOKENS),
+                    Err(_) => assert!(false),
+                }
+            }
+            Err(_) => assert!(false),
+        }
+    }
+
+    #[test]
+    fn too_dear() {
+        match buy(START_SOL, START_TOKENS, 1_000_000, 28) {
+            Ok(_) => assert!(false),
+            Err(e) => assert!(e == BAD_PRICE),
+        }
+    }
+}

@@ -1,0 +1,39 @@
+name: scute
+on:
+  workflow_dispatch:
+  push:
+    paths: [proofs/scute/**, proofs/curve/**, .github/workflows/scute.yml]
+permissions:
+  contents: read
+jobs:
+  prove:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cargo/bin/rat
+          key: rat-ed69ffed628a8cfdefa646136488f8682b91bfa7
+      - run: test -x ~/.cargo/bin/rat || cargo install --locked --git https://github.com/querygraph/rat --rev ed69ffed628a8cfdefa646136488f8682b91bfa7
+      - run: proofs/scute/make.sh "$RUNNER_TEMP/launch_curve"
+      - run: cd "$RUNNER_TEMP/launch_curve" && rat test
+      - run: cd "$RUNNER_TEMP/launch_curve" && rat prove
+      - name: A broken price must not prove
+        run: |
+          cp -r "$RUNNER_TEMP/launch_curve" "$RUNNER_TEMP/broken" && cd "$RUNNER_TEMP/broken"
+          sed -i 's/sol, left) + 1;/sol, left);/' src/lib.rt
+          ! cmp -s src/lib.rt "$RUNNER_TEMP/launch_curve/src/lib.rt"
+          if rat prove; then echo "it proved!"; exit 1; fi
+      - name: What the pull request to the den holds
+        run: |
+          git clone -q --depth 1 https://github.com/querygraph/den "$RUNNER_TEMP/den"
+          cd "$RUNNER_TEMP/launch_curve" && rat publish --to ../den
+          cd ../den && git add -A && git status --short && cat index/launch_curve.json
+          mkdir "$RUNNER_TEMP/out" && cp --parents index/launch_curve.json pkg/launch_curve/* "$RUNNER_TEMP/out"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: den
+          path: ${{ runner.temp }}/out
