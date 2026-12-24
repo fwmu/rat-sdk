@@ -1,5 +1,6 @@
 //! Runs both vaults through the same cases in LiteSVM, checks they agree, prints compute units.
 mod escrow;
+mod staking;
 mod frameworks;
 mod launchpad;
 mod tokens;
@@ -158,6 +159,7 @@ fn main() {
     }); });
     tokens::run("../vault-token/target/deploy/vault_token.so");
     escrow::run("../escrow/target/deploy/escrow.so", "probe/target/deploy/probe.so");
+    staking::run("../staking/target/deploy/staking.so");
     frameworks::run();
     launchpad::run();
     println!("{differ} unexpected differences");

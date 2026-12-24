@@ -10,22 +10,22 @@ use solana_pubkey::Pubkey;
 use solana_signer::Signer;
 use solana_transaction::Transaction;
 
-const TOKEN: Pubkey = Pubkey::from_str_const("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA");
+pub(crate) const TOKEN: Pubkey = Pubkey::from_str_const("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA");
 const TOKEN_2022: Pubkey = Pubkey::from_str_const("TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb");
 const ASSOCIATED: Pubkey = Pubkey::from_str_const("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL");
-const SYSTEM: Pubkey = Pubkey::new_from_array([0; 32]);
-const NOW: i64 = 1_800_000_000;
+pub(crate) const SYSTEM: Pubkey = Pubkey::new_from_array([0; 32]);
+pub(crate) const NOW: i64 = 1_800_000_000;
 
-type Out = Result<u64, String>;
-struct Env { svm: LiteSVM, id: Pubkey, payer: Keypair, logs: Vec<String> }
+pub(crate) type Out = Result<u64, String>;
+pub(crate) struct Env { pub(crate) svm: LiteSVM, pub(crate) id: Pubkey, payer: Keypair, logs: Vec<String> }
 
-fn w(at: Pubkey) -> AccountMeta { AccountMeta::new(at, false) }
-fn r(at: Pubkey) -> AccountMeta { AccountMeta::new_readonly(at, false) }
-fn s(at: &Keypair) -> AccountMeta { AccountMeta::new(at.pubkey(), true) }
-fn custom(n: u32) -> Out { Err(format!("InstructionError(0, Custom({n}))")) }
+pub(crate) fn w(at: Pubkey) -> AccountMeta { AccountMeta::new(at, false) }
+pub(crate) fn r(at: Pubkey) -> AccountMeta { AccountMeta::new_readonly(at, false) }
+pub(crate) fn s(at: &Keypair) -> AccountMeta { AccountMeta::new(at.pubkey(), true) }
+pub(crate) fn custom(n: u32) -> Out { Err(format!("InstructionError(0, Custom({n}))")) }
 
 impl Env {
-    fn new(so: &str) -> Env {
+    pub(crate) fn new(so: &str) -> Env {
         let mut svm = LiteSVM::new();
         let id = Pubkey::new_unique();
         svm.add_program(id, &std::fs::read(so).expect(so)).unwrap();
@@ -35,15 +35,15 @@ impl Env {
         e.time(NOW);
         e
     }
-    fn time(&mut self, to: i64) {
+    pub(crate) fn time(&mut self, to: i64) {
         let mut c = self.svm.get_sysvar::<Clock>();
         c.unix_timestamp = to;
         self.svm.set_sysvar(&c);
     }
-    fn put(&mut self, at: Pubkey, data: Vec<u8>, owner: Pubkey) {
+    pub(crate) fn put(&mut self, at: Pubkey, data: Vec<u8>, owner: Pubkey) {
         self.svm.set_account(at, Account { lamports: 3_000_000, data, owner, executable: false, rent_epoch: u64::MAX }).unwrap();
     }
-    fn mint(&mut self) -> Pubkey {
+    pub(crate) fn mint(&mut self) -> Pubkey {
         let (at, mut d) = (Pubkey::new_unique(), vec![0; 82]);
         d[36..44].copy_from_slice(&1_000_000u64.to_le_bytes());
         d[44] = 6;
@@ -51,7 +51,7 @@ impl Env {
         self.put(at, d, TOKEN);
         at
     }
-    fn tokens(&mut self, mint: Pubkey, owner: Pubkey, amount: u64) -> Pubkey {
+    pub(crate) fn tokens(&mut self, mint: Pubkey, owner: Pubkey, amount: u64) -> Pubkey {
         let (at, mut d) = (Pubkey::new_unique(), vec![0; 165]);
         d[..32].copy_from_slice(mint.as_ref());
         d[32..64].copy_from_slice(owner.as_ref());
@@ -60,12 +60,12 @@ impl Env {
         self.put(at, d, TOKEN);
         at
     }
-    fn wallet(&mut self) -> Keypair {
+    pub(crate) fn wallet(&mut self) -> Keypair {
         let k = Keypair::new();
         self.svm.airdrop(&k.pubkey(), 1_000_000_000).unwrap();
         k
     }
-    fn send(&mut self, accounts: Vec<AccountMeta>, data: Vec<u8>, by: &[&Keypair]) -> Out {
+    pub(crate) fn send(&mut self, accounts: Vec<AccountMeta>, data: Vec<u8>, by: &[&Keypair]) -> Out {
         self.call(self.id, accounts, data, by)
     }
     fn call(&mut self, program_id: Pubkey, accounts: Vec<AccountMeta>, data: Vec<u8>, by: &[&Keypair]) -> Out {
@@ -78,10 +78,10 @@ impl Env {
             Err(f) => Err(format!("{:?}", f.err)),
         }
     }
-    fn held(&self, at: Pubkey) -> u64 {
+    pub(crate) fn held(&self, at: Pubkey) -> u64 {
         self.svm.get_account(&at).filter(|a| a.data.len() == 165).map_or(0, |a| u64::from_le_bytes(a.data[64..72].try_into().unwrap()))
     }
-    fn lamports(&self, at: Pubkey) -> u64 { self.svm.get_balance(&at).unwrap_or(0) }
+    pub(crate) fn lamports(&self, at: Pubkey) -> u64 { self.svm.get_balance(&at).unwrap_or(0) }
 }
 
 /// A maker with 1,000 of coin `a` who wants `b`, and a taker with 1,000 of `b`.

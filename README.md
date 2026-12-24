@@ -65,6 +65,8 @@ An old `solana-test-validator`, such as 3.0, doesn't have what `instructions!` n
 
 For a program that does real work, read [`escrow`](escrow/src/lib.rt). Two people swap coins without trusting each other, with a time limit. It has no `unsafe` code either, and [refuses 26 attacks](bench/src/escrow.rs).
 
+[`staking`](staking/src/lib.rt) locks SOL for a time and pays a reward coin for it, in 160 lines. It [refuses 13 attacks](bench/src/staking.rs), and 200 random stakes pay what a separate model says. None of it is proved yet.
+
 To start a program:
 
 ```sh
@@ -73,7 +75,10 @@ cd my-program
 npm install
 npm run build
 npm test
+npm run deploy
 ```
+
+The last one puts it on devnet for about a week, with no SOL and no wallet. [Draft](https://0tx.io/draft) lends the SOL, when it has room.
 
 The library is [`rat-sdk` on crates.io](https://crates.io/crates/rat-sdk). The [npm package](https://www.npmjs.com/package/rat-sdk) only makes the starting files, which are in [`starter/template`](starter/template).
 
@@ -177,7 +182,7 @@ CI also breaks this code on purpose in seventeen ways and checks that Rattle ref
 You need Rust 1.97.1 or newer and the Solana CLI.
 
 ```sh
-for v in vault-rat vault-pinocchio vault-token escrow bench/probe; do (cd $v && cargo build-sbf --arch v3 --tools-version v1.59); done
+for v in vault-rat vault-pinocchio vault-token escrow staking bench/probe; do (cd $v && cargo build-sbf --arch v3 --tools-version v1.59); done
 (cd vault-pinocchio && cargo build-sbf --arch v3 --tools-version v1.59 --features r2 --sbf-out-dir target/r2)
 for f in native anchor steel quasar; do (cd frameworks/$f && cargo build-sbf --arch v3 --tools-version v1.59); done
 for f in rat pinocchio anchor; do (cd launchpad/$f && cargo build-sbf --arch v3 --tools-version v1.59); done

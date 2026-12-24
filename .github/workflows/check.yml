@@ -26,6 +26,7 @@ jobs:
           (cd vault-rat && cargo build-sbf --arch v3 --tools-version v1.59)
           (cd vault-token && cargo build-sbf --arch v3 --tools-version v1.59)
           (cd escrow && cargo build-sbf --arch v3 --tools-version v1.59 -- --locked)
+          (cd staking && cargo build-sbf --arch v3 --tools-version v1.59 -- --locked)
           (cd bench/probe && cargo build-sbf --arch v3 --tools-version v1.59 -- --locked)
           (cd vault-pinocchio && cargo build-sbf --arch v3 --tools-version v1.59)
           (cd vault-pinocchio && cargo build-sbf --arch v3 --tools-version v1.59 --features r2 --sbf-out-dir target/r2)
@@ -63,7 +64,7 @@ jobs:
       - name: Keep the programs, for the website
         run: |
           mkdir bench/programs
-          cp vault-rat/target/deploy/vault_rat.so vault-token/target/deploy/vault_token.so escrow/target/deploy/escrow.so launchpad/rat/target/deploy/launchpad_rat.so bench/probe/target/deploy/probe.so bench/programs
+          cp vault-rat/target/deploy/vault_rat.so vault-token/target/deploy/vault_token.so escrow/target/deploy/escrow.so staking/target/deploy/staking.so launchpad/rat/target/deploy/launchpad_rat.so bench/probe/target/deploy/probe.so bench/programs
       - uses: actions/upload-artifact@v4
         with:
           name: results
@@ -144,6 +145,7 @@ jobs:
           copy vault_token vault-token/src
           copy launchpad launchpad/rat/src
           copy escrow escrow/src
+          copy staking staking/src
           copy probe bench/probe/src
           copy starter starter/template/src
           cd proofs && bazel build --disk_cache ~/bazel-disk --color=no --curses=no --show_progress_rate_limit=30 //programs/...

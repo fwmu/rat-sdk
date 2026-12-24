@@ -1,0 +1,52 @@
+//! What a stake may ask for, and what it earns. 0 means yes, and anything else is the error to return.
+use rat_sdk::refuse;
+
+pub const NOT_SIGNED: u64 = 10;
+pub const WRONG_ACCOUNT: u64 = 11;
+pub const BAD_AMOUNT: u64 = 12;
+pub const BAD_LOCK: u64 = 13;
+pub const STILL_LOCKED: u64 = 14;
+pub const BAD_RATE: u64 = 15;
+
+pub const MOST_RATE: u64 = 65_535;
+pub const MOST_BONUS: u64 = 65_535;
+/// More lamports than there are.
+pub const MOST_LAMPORTS: u64 = 1 << 60;
+/// About four years, in seconds.
+pub const MOST_LOCK: i64 = 1 << 27;
+/// About 34 years. A stake stops earning after that, so the sums below always fit.
+pub const MOST_TIME: i64 = 1 << 30;
+
+#[inline(always)]
+pub fn may_open(signed: bool, rate: u64, bonus: u64, least_lock: i64) -> u64 {
+    if !signed { return refuse(NOT_SIGNED); }
+    if rate > MOST_RATE || bonus > MOST_BONUS { return refuse(BAD_RATE); }
+    if least_lock < 0 || least_lock > MOST_LOCK { return refuse(BAD_LOCK); }
+    0
+}
+
+#[inline(always)]
+pub fn may_stake(signed: bool, lamports: u64, lock: i64, least_lock: i64) -> u64 {
+    if !signed { return refuse(NOT_SIGNED); }
+    if lamports == 0 || lamports > MOST_LAMPORTS { return refuse(BAD_AMOUNT); }
+    if lock < least_lock || lock > MOST_LOCK { return refuse(BAD_LOCK); }
+    0
+}
+
+/// The time since `since`, if the lock is over.
+#[inline(always)]
+pub fn time_staked(now: i64, since: i64, lock: i64) -> Result<u64, u64> {
+    let time = now.saturating_sub(since);
+    if time < lock || time < 0 { return Err(refuse(STILL_LOCKED)); }
+    Ok(if time > MOST_TIME { MOST_TIME as u64 } else { time as u64 })
+}
+
+/// `rate` reward units a second for each SOL, plus `bonus` ten-thousandths of that for the time
+/// that was locked. It rounds down.
+#[inline(always)]
+pub fn reward(lamports: u64, rate: u64, bonus: u64, time: u64, lock: u64) -> u64 {
+    // 48 bits at most, then 60 for the lamports and 16 for the rate.
+    let time = time * 10_000 + lock * bonus;
+    let earned = time as u128 * lamports as u128 * rate as u128 / 10_000_000_000_000;
+    if earned > u64::MAX as u128 { u64::MAX } else { earned as u64 }
+}

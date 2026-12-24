@@ -1,0 +1,110 @@
+//! Stakes SOL for a time, and pays a reward coin for it. Written to sit next to Prince Yadav's
+//! Anchor program (https://github.com/princedotrs/staking_program), and it only does the SOL part.
+//!
+//! `pool` is the address for ["pool", admin], `mint` for ["rewards", pool],
+//! and `stake` for ["stake", pool, user, id].
+#![dialect(Rust)]
+#![targets("x86_64-linux")]
+mod rules;
+use rules::*;
+use rat_sdk::{instructions, refuse, same, state, state::State, system, sysvar, token, Address, Args, Input, I64, U64};
+
+state! {
+    struct Pool = 1 {
+        admin: Address,
+        mint: Address,
+        rate: U64,
+        bonus: U64,
+        least_lock: I64,
+        bump: [u8; 1],
+    }
+}
+
+state! {
+    struct Stake = 2 {
+        owner: Address,
+        pool: Address,
+        lamports: U64,
+        since: I64,
+        lock: I64,
+    }
+}
+
+instructions! {
+    0 => open,
+    1 => stake,
+    2 => unstake,
+}
+
+/// Makes a pool and its reward coin. Nobody can change either one afterwards.
+/// accounts: [admin: signer mut, pool: mut, mint: mut, token, system]
+/// data: [bump: u8, mint_bump: u8, rate: u64, bonus: u64, least_lock: i64]
+fn open(input: Input<5>) -> Result<(), u64> {
+    let [mut admin, mut pool, mut mint, _token, _system] = input.accounts;
+    let mut args = Args::new(input.data);
+    let (bump, mint_bump) = ([args.u8()?], [args.u8()?]);
+    let (rate, bonus, least_lock) = (args.u64()?, args.u64()?, args.i64()?);
+    args.end()?;
+    yes(may_open(admin.is_signer(), rate, bonus, least_lock))?;
+
+    let (admin_key, pool_key, mint_key) = (*admin.key(), *pool.key(), *mint.key());
+    // These fail unless the seeds give `pool` and `mint`.
+    system::create(&mut admin, &mut pool, Pool::SPACE, input.program, &[&[b"pool", &admin_key, &bump]])?;
+    system::create(&mut admin, &mut mint, token::MINT_SPACE, &token::TOKEN, &[&[b"rewards", &pool_key, &mint_bump]])?;
+    token::initialize_mint(&mut mint, 6, &pool_key)?;
+    pool.store(input.program, Pool {
+        admin: admin_key,
+        mint: mint_key,
+        rate: U64::new(rate),
+        bonus: U64::new(bonus),
+        least_lock: I64::new(least_lock),
+        bump,
+    })
+}
+
+/// Locks lamports for at least `lock` seconds. They sit in `stake` itself.
+/// accounts: [user: signer mut, pool, stake: mut, system]
+/// data: [bump: u8, id: [u8; 8], lamports: u64, lock: i64]
+fn stake(input: Input<4>) -> Result<(), u64> {
+    let [mut user, pool, mut stake, _system] = input.accounts;
+    let mut args = Args::new(input.data);
+    let (bump, id, lamports, lock) = ([args.u8()?], *args.bytes::<8>()?, args.u64()?, args.i64()?);
+    args.end()?;
+    let least = pool.load::<Pool>(input.program)?.least_lock.get();
+    yes(may_stake(user.is_signer(), lamports, lock, least))?;
+
+    let (user_key, pool_key) = (*user.key(), *pool.key());
+    system::create(&mut user, &mut stake, Stake::SPACE, input.program, &[&[b"stake", &pool_key, &user_key, &id, &bump]])?;
+    system::transfer(&mut user, &mut stake, lamports)?;
+    stake.store(input.program, Stake {
+        owner: user_key,
+        pool: pool_key,
+        lamports: U64::new(lamports),
+        since: I64::new(sysvar::clock().time),
+        lock: I64::new(lock),
+    })
+}
+
+/// Pays the reward to `tokens`, then gives back the lamports and the rent.
+/// accounts: [user: signer mut, pool, stake: mut, mint: mut, tokens: mut, token]
+/// data: []
+fn unstake(input: Input<6>) -> Result<(), u64> {
+    let [mut user, mut pool, stake, mut mint, mut tokens, _token] = input.accounts;
+    Args::new(input.data).end()?;
+    if !user.is_signer() { return Err(refuse(NOT_SIGNED)); }
+    let (p, s) = (*pool.load::<Pool>(input.program)?, *stake.load::<Stake>(input.program)?);
+    if !same(user.key(), &s.owner) || !same(pool.key(), &s.pool) || !same(mint.key(), &p.mint) {
+        return Err(refuse(WRONG_ACCOUNT));
+    }
+    let time = time_staked(sysvar::clock().time, s.since.get(), s.lock.get())?;
+    let earned = reward(s.lamports.get(), p.rate.get(), p.bonus.get(), time, s.lock.get() as u64);
+    token::mint_to(&mut mint, &mut tokens, &mut pool, earned, &[&[b"pool", &p.admin, &p.bump]])?;
+    stake.close(&mut user);
+    Ok(())
+}
+
+/// Turns an answer from `rules` into a result.
+#[inline(always)]
+fn yes(answer: u64) -> Result<(), u64> {
+    if answer == 0 { Ok(()) } else { Err(answer) }
+}

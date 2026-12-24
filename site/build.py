@@ -86,6 +86,7 @@ PROGRAMS = [
     ("vault_rat", "Vault", "holds one user’s SOL", "vault-rat", "main.rs"),
     ("vault_token", "Token vault", "the same for a coin", "vault-token", "tokens.rs"),
     ("escrow", "Escrow", "swaps one coin for another", "escrow", "escrow.rs"),
+    ("staking", "Staking", "locks SOL and pays a reward coin", "staking", "staking.rs"),
     ("launchpad_rat", "Launchpad", "sells a new coin on a curve", "launchpad/rat", "launchpad.rs"),
     ("probe", "Probe", "calls the rest of the library", "bench/probe", "escrow.rs"),
 ]
