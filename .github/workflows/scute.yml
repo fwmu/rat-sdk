@@ -18,9 +18,10 @@ jobs:
           path: ~/.cargo/bin/rat
           key: rat-ed69ffed628a8cfdefa646136488f8682b91bfa7
       - run: test -x ~/.cargo/bin/rat || cargo install --locked --git https://github.com/querygraph/rat --rev ed69ffed628a8cfdefa646136488f8682b91bfa7
-      - run: proofs/scute/make.sh "$RUNNER_TEMP/launch_curve"
+      - run: proofs/scute/make.sh "$RUNNER_TEMP/launch_curve" && cd "$RUNNER_TEMP/launch_curve" && rat lock
       - run: cd "$RUNNER_TEMP/launch_curve" && rat test
-      - run: cd "$RUNNER_TEMP/launch_curve" && rat prove
+      - if: ${{ !cancelled() }}
+        run: cd "$RUNNER_TEMP/launch_curve" && rat prove
       - name: A broken price must not prove
         run: |
           cp -r "$RUNNER_TEMP/launch_curve" "$RUNNER_TEMP/broken" && cd "$RUNNER_TEMP/broken"
