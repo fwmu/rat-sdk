@@ -18,7 +18,7 @@ Put it on devnet with one command. You don't need SOL or a wallet:
 npm run deploy
 ```
 
-[Draft](https://0tx.io/draft) lends the SOL, and anyone can see the program. It stays up for a day, or for as long as the command says. Until then, run it again to update it at the same address, as long as you keep `target/deploy/draft.json`, which holds the key to it. Don't share that file.
+[Draft](https://0tx.io/draft) lends the SOL, and anyone can see the program. It stays up for about a week. Run the command again to update it at the same address, as long as you keep `target/deploy/draft.json`, which holds the key to it. Don't share that file.
 
 On GitHub, every pull request gets its own copy of the program on devnet, with the link in a comment. `.github/workflows/preview.yml` does that, with [Draft's action](https://github.com/0sumTX/draft-preview). It needs no secret. Delete the file if you don't want it.
 

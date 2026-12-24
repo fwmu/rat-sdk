@@ -22,7 +22,7 @@ Put it on devnet with one command. You don't need SOL or a wallet:
 npx rat-sdk deploy
 ```
 
-[Draft](https://0tx.io/draft) lends the SOL, and anyone can see the program. It stays up for a day, or for as long as the command says. Until then, run it again to update it at the same address, as long as you keep `target/deploy/draft.json`, which holds the key to it. Don't share that file.
+[Draft](https://0tx.io/draft) lends the SOL, and anyone can see the program. It stays up for about a week. Run the command again to update it at the same address, as long as you keep `target/deploy/draft.json`, which holds the key to it. Don't share that file.
 
 ## Call it from TypeScript
 

@@ -78,7 +78,7 @@ npm test
 npm run deploy
 ```
 
-The last one puts it on devnet for a day, with no SOL and no wallet. [Draft](https://0tx.io/draft) lends the SOL, when it has room.
+The last one puts it on devnet for about a week, with no SOL and no wallet. [Draft](https://0tx.io/draft) lends the SOL, when it has room.
 
 The library is [`rat-sdk` on crates.io](https://crates.io/crates/rat-sdk). The [npm package](https://www.npmjs.com/package/rat-sdk) only makes the starting files, which are in [`starter/template`](starter/template).
 
