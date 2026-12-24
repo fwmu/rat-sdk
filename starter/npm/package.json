@@ -1,6 +1,6 @@
 {
   "name": "rat-sdk",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Starts a Solana program written in Rattle with rat-sdk",
   "type": "module",
   "bin": {
@@ -8,6 +8,7 @@
   },
   "files": [
     "client.js",
+    "deploy.js",
     "new.js",
     "template"
   ],

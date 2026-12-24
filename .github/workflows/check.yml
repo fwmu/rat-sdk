@@ -54,6 +54,7 @@ jobs:
       - name: The starter makes a program that works
         run: |
           starter/copy.sh
+          node --test starter/deploy.test.js
           node starter/npm/new.js hello-rat
           printf '[patch.crates-io]\nrat-sdk = { path = "../sdk" }\nrat-build = { path = "../rat-build" }\n' >> hello-rat/Cargo.toml
           (cd hello-rat && cargo build-sbf --arch v3 --tools-version v1.59)

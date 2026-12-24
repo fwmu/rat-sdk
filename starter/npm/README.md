@@ -14,6 +14,16 @@ This package makes the starting files and the TypeScript client. The library its
 
 Experimental and unaudited. Don't use it with real funds.
 
+## Put it on devnet
+
+Put it on devnet with one command. You don't need SOL or a wallet:
+
+```sh
+npx rat-sdk deploy
+```
+
+[Draft](https://0tx.io/draft) lends the SOL, and anyone can see the program. It stays up for about a week. Run the command again to update it at the same address, as long as you keep `target/deploy/draft.json`, which holds the key to it. Don't share that file.
+
 ## Call it from TypeScript
 
 ```sh
