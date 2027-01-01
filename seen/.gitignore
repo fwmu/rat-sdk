@@ -1,3 +1,5 @@
 squads.so
 node_modules
 target
+.rattle
+prove.sh

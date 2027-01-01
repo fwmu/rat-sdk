@@ -11,11 +11,13 @@ import { FailedTransactionMetadata, LiteSVM } from "litesvm";
 
 const SQUADS = address("SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf"), NOT_WHAT_YOU_SAW = 13;
 const svm = new LiteSVM(), program = (await generateKeyPairSigner()).address, member = await generateKeyPairSigner();
-svm.addProgramFromFile(program, "target/deploy/seen.so");
+const LEAN = process.env.LEAN;
+svm.addProgramFromFile(program, LEAN ?? "target/deploy/seen.so");
 svm.addProgramFromFile(SQUADS, process.env.SQUADS ?? "squads.so");
 svm.airdrop(member.address, lamports(1_000_000_000_000n));
 const sha = (...parts) => { const h = createHash("sha256"); for (const p of parts) h.update(p); return new Uint8Array(h.digest()) };
 const tag = (name, kind = "account") => sha(`${kind}:${name}`).slice(0, 8), raw = (a) => getAddressEncoder().encode(a);
+const says = (shown) => LEAN ? shown : join([0], sha(shown));
 const number = (value, size) => Uint8Array.from({ length: size }, (_, i) => Number((BigInt(value) >> BigInt(8 * i)) & 255n));
 const join = (...parts) => Uint8Array.from(parts.flatMap((p) => [...p]));
 const find = (...seeds) => getProgramDerivedAddress({ programAddress: SQUADS, seeds: ["multisig", ...seeds] });
@@ -30,11 +32,11 @@ async function squad(to, amount, n = 1n) {
   put(proposal, join(tag("Proposal"), raw(multisig), number(n, 8), [1], number(1, 8), [pbump], number(0, 12), new Uint8Array(288)));
   return { multisig, content, proposal };
 }
-async function approve(s, hash) {
-  const check = { programAddress: program, accounts: [s.proposal, s.content].map((address) => ({ address, role: AccountRole.READONLY })), data: join([0], hash ?? []) };
+async function approve(s, said) {
+  const check = { programAddress: program, accounts: [s.proposal, s.content].map((address) => ({ address, role: AccountRole.READONLY })), data: said };
   const vote = { programAddress: SQUADS, accounts: [{ address: s.multisig, role: AccountRole.READONLY }, { address: member.address, role: AccountRole.WRITABLE_SIGNER, signer: member }, { address: s.proposal, role: AccountRole.WRITABLE }], data: join(tag("proposal_approve", "global"), [0]) };
   svm.expireBlockhash();
-  const m = pipe(createTransactionMessage({ version: 0 }), (m) => setTransactionMessageFeePayerSigner(member, m), (m) => svm.setTransactionMessageLifetimeUsingLatestBlockhash(m), (m) => appendTransactionMessageInstructions(hash ? [check, vote] : [vote], m));
+  const m = pipe(createTransactionMessage({ version: 0 }), (m) => setTransactionMessageFeePayerSigner(member, m), (m) => svm.setTransactionMessageLifetimeUsingLatestBlockhash(m), (m) => appendTransactionMessageInstructions(said ? [check, vote] : [vote], m));
   const r = svm.sendTransaction(await signTransactionMessageWithSigners(m));
   if (!(r instanceof FailedTransactionMetadata)) return { cu: r.computeUnitsConsumed() };
   const e = r.err(), inner = typeof e.err === "function" ? e.err() : e;
@@ -49,7 +51,7 @@ test("Squads counts the vote when the proposal is what the screen showed", async
   const plain = await squad(friend, 5_000_000_000n), a = await approve(plain);
   assert.equal(a.code, undefined, a.logs?.join("\n"));
   assert.equal(votes(plain), 1);
-  const s = await squad(friend, 5_000_000_000n), b = await approve(s, sha(content(s)));
+  const s = await squad(friend, 5_000_000_000n), b = await approve(s, says(content(s)));
   assert.equal(b.code, undefined, b.logs?.join("\n"));
   assert.equal(votes(s), 1);
   t.diagnostic(`vote alone ${a.cu} CU, with the check ${b.cu} CU`);
@@ -58,7 +60,7 @@ test("Squads counts the vote when the proposal is what the screen showed", async
 test("a hacked computer shows a friend and proposes a thief", async () => {
   const s = await squad(thief, 5_000_000_000n), shown = content(s).slice(), at = Buffer.from(shown).indexOf(thief);
   shown.set(friend, at);
-  assert.equal((await approve(s, sha(shown))).code, NOT_WHAT_YOU_SAW);
+  assert.equal((await approve(s, says(shown))).code, NOT_WHAT_YOU_SAW);
   assert.equal(votes(s), 0, "no vote with the check");
   assert.equal((await approve(s)).code, undefined);
   assert.equal(votes(s), 1, "without the check, the thief gets the vote");

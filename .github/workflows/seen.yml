@@ -1,34 +1,84 @@
 name: seen
 on:
   push:
-    paths: ['seen/**', '.github/workflows/seen.yml']
+    paths: ['seen/**', 'sdk/**', 'rat-build/**', 'starter/template/prove.sh', '.github/workflows/seen.yml']
 permissions:
   contents: read
 jobs:
+  rules:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: bazel-contrib/setup-bazel@0.15.0
+        with: { bazelisk-cache: true }
+      - name: Prove its rule
+        run: cp starter/template/prove.sh seen/ && cd seen && bash prove.sh || { grep -vE '^(INFO|Loading|Analyzing)' .rattle/log.txt | head -150; exit 1; }
+      - name: Broken rules must not prove
+        shell: bash
+        run: |
+          cd seen && cp src/rules.rt /tmp/right
+          for line in squads kinds belongs seen; do
+            sed "/if !$line /d" /tmp/right > src/rules.rt
+            ! cmp -s /tmp/right src/rules.rt || { echo "::error::the edit did nothing: $line"; exit 1; }
+            if ./prove.sh > /tmp/out 2>&1; then echo "::error::it proved without: $line"; exit 1; fi
+            grep -q "goal" /tmp/out || { tail -20 /tmp/out; echo "::error::refused for another reason: $line"; exit 1; }
+            echo "refused without: $line"
+          done
+  program:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cache/solana
+            ~/.local/share/solana
+          key: run-3.0.13-1.59-${{ hashFiles('run/Cargo.lock') }}
+      - run: |
+          [ -x ~/.local/share/solana/install/active_release/bin/cargo-build-sbf ] ||
+            sh -c "$(curl -sSfL https://release.anza.xyz/v3.0.13/install)"
+          echo "$HOME/.local/share/solana/install/active_release/bin" >> "$GITHUB_PATH"
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: cd seen && cargo build-sbf --arch v3 --tools-version v1.59 -- --locked && sha256sum target/deploy/*.so && npm install --no-audit --no-fund
+      - name: Try to cheat it
+        run: cd seen && npm test
+      - name: The same with the real Squads, as it is on mainnet now
+        run: cd seen && solana program dump -u https://solana-rpc.publicnode.com SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf squads.so && node --test real.test.js
   lean:
     runs-on: ubuntu-24.04
-    timeout-minutes: 150
+    timeout-minutes: 180
     defaults: { run: { working-directory: seen/lean, shell: bash } }
     steps:
       - uses: actions/checkout@v4
-      - uses: leanprover/lean-action@v1
-        with: { lake-package-directory: seen/lean, auto-config: false, build: false, use-github-cache: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
       - uses: actions/cache/restore@v4
         with: { path: seen/lean/.lake, key: "seen-lean-${{ github.sha }}", restore-keys: seen-lean- }
-      - name: The program
+      - name: Lean
         run: |
-          lake build Seen lean-svm/lean-svm > /tmp/log 2>&1 || { grep -A12 'error' /tmp/log | head -c 5000 | sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g;s/^/::error::/'; echo; exit 1; }
-          lake exe lean-svm build Seen Seen.entrypoint -o seen.so --certify > /tmp/log 2>&1 || { tail -c 4000 /tmp/log | sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g;s/^/::error::/'; echo; exit 1; }
-          echo "::notice::$(tail -5 /tmp/log | tr '\n' ' ') $(wc -c < seen.so) bytes, sha256 $(sha256sum < seen.so)"
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Build the program
+        id: program
+        run: |
+          bash ../say.sh lake build Seen lean-svm/lean-svm
+          bash ../say.sh lake exe lean-svm build Seen Seen.entrypoint -o seen.so --certify
+          echo "::notice::$(wc -c < seen.so) bytes, sha256 $(sha256sum < seen.so)"
       - uses: actions/upload-artifact@v4
         with: { name: seen, path: seen/lean/seen.so }
+      - name: Try to cheat it
+        run: cd .. && npm install --no-audit --no-fund && LEAN=lean/seen.so bash say.sh npm test
       - name: Its promise
-        if: always()
-        run: lake build SeenProof > /tmp/log 2>&1 && ! grep -q sorry /tmp/log || { awk '/error|sorry/{n=14} n-->0' /tmp/log | head -c 7000 | sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g;s/^/::error::/'; echo; exit 1; }
+        if: ${{ !cancelled() && steps.program.outcome == 'success' }}
+        run: bash ../say.sh lake build SeenProof
       - name: The certificate for its bytes
-        if: always()
+        if: ${{ !cancelled() && steps.program.outcome == 'success' }}
         run: |
-          lake exe lean-svm certify Seen Seen.entrypoint --so seen.so --kernel-proof --jobs 1 > /tmp/log 2>&1 || { tail -c 4000 /tmp/log | sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g;s/^/::error::/'; echo; exit 1; }
+          bash ../say.sh lake exe lean-svm certify Seen Seen.entrypoint --so seen.so --kernel-proof --jobs 1
           echo "::notice::$(grep PASS /tmp/log)"
       - if: always()
         uses: actions/cache/save@v4
