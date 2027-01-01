@@ -1,0 +1,16 @@
+diff --git a/LeanSVM/Compiler/SpillSafe.lean b/LeanSVM/Compiler/SpillSafe.lean
+index d54d715..36602bb 100644
+--- a/LeanSVM/Compiler/SpillSafe.lean
++++ b/LeanSVM/Compiler/SpillSafe.lean
+@@ -169,7 +169,10 @@ def SpillVal.join (a b : SpillVal) (widen : Bool := false) : SpillVal :=
+   | .accOffset ks l h, .accCursor j | .accCursor j, .accOffset ks l h =>
+     .accOffset (if ks.contains j then ks else ks.push j) (min l 0) (max h 0)
+   | .accOffset ks l h, .accOffset js x y =>
+-    .accOffset (ks ++ js.filter fun k => !ks.contains k) (min l x) (max h y)
++    -- `a` is the older one. A loop that moves a pointer along an account would stretch this by a few bytes each turn.
++    if !widen || l == h || (l ≤ x && y ≤ h) then
++      .accOffset (ks ++ js.filter fun k => !ks.contains k) (min l x) (max h y)
++    else .unknown
+   | .header k b l h, .header j c x y =>
+     if k == j && b == c then .header k b (min l x) (max h y) else .range (min l x) (max h y)
+   | _, _ => match spillAddr a, spillAddr b with

@@ -1,0 +1,28 @@
+name: widen
+on: { push: { branches: [widen-test] } }
+permissions: { contents: read }
+jobs:
+  try:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy: { fail-fast: false, matrix: { fix: [without, with] } }
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          git clone -q --depth 1 https://github.com/aeyakovenko/lean-svm /tmp/l && cd /tmp/l && git log --oneline -1
+          git apply "$GITHUB_WORKSPACE/.github/widen/test.patch"
+          [ ${{ matrix.fix }} = without ] || git apply "$GITHUB_WORKSPACE/.github/widen/fix.patch"
+      - name: the regression
+        run: |
+          cd /tmp/l; lake build Examples.WalkSpillRegression > /tmp/log 2>&1; ok=$?
+          echo "::notice::${{ matrix.fix }} the fix: exit $ok $(grep -A6 'error:' /tmp/log | head -c 1500 | tr '\n' ' ')"
+          [ ${{ matrix.fix }} = without ] || exit $ok
+        shell: bash {0}
+      - name: everything else
+        if: matrix.fix == 'with'
+        run: |
+          cd /tmp/l; lake build LeanSVM Examples Tests > /tmp/log 2>&1; ok=$?
+          echo "::notice::all: exit $ok $(grep -A6 'error:' /tmp/log | head -c 2500 | tr '\n' ' ') $(tail -1 /tmp/log)"; exit $ok
+        shell: bash {0}

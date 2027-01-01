@@ -1,0 +1,58 @@
+diff --git a/Examples/WalkSpillRegression.lean b/Examples/WalkSpillRegression.lean
+index 2ee7635..53b22aa 100644
+--- a/Examples/WalkSpillRegression.lean
++++ b/Examples/WalkSpillRegression.lean
+@@ -190,6 +190,33 @@ def ctrlCountSlot (input : Ptr) : SolanaM Unit := do
+   let d0 := AccountView.dataPtr a0
+   walkThree c (← loadU64 d0 0) (← loadU64 d0 8) (← loadU64 d0 16) rem
+ 
++/-! Loops that move a pointer along the data of one account. Its offset has to be widened, or the analysis takes a step for
++every 8 bytes that an account can have. -/
++
++def sumAlong (p rem acc : UInt64) : SolanaM UInt64 := do
++  if h : rem = 0 then return acc
++  else sumAlong (p + 8) (rem - 1) (acc + (← loadU64 p 0))
++termination_by rem.toNat
++decreasing_by exact dec h
++def ctrlReadAlong (input : Ptr) : SolanaM Unit := do
++  let a := Input.firstAccount input
++  AccountView.requireNonDup a 7
++  let n ← AccountView.dataLen a
++  SolanaM.require ((← sumAlong (AccountView.dataPtr a) (n >>> 3) 0) == 0) 1
++
++def clearAlong (p rem : UInt64) : SolanaM Unit := do
++  if h : rem = 0 then return ()
++  else
++    storeU64 p 0 0
++    clearAlong (p + 8) (rem - 1)
++termination_by rem.toNat
++decreasing_by exact dec h
++/-- The same loop with a write: nothing says where it ends. -/
++def probeWriteAlong (input : Ptr) : SolanaM Unit := do
++  let a := Input.firstAccount input
++  AccountView.requireNonDup a 7
++  clearAlong (AccountView.dataPtr a) (← loadU64 (AccountView.dataPtr a) 0)
++
+ open Lean Elab Command LeanSVM.Compiler
+ 
+ run_cmd do
+@@ -202,7 +229,8 @@ run_cmd do
+       ``probeJoinedCount,
+       ``probeMixed,
+       ``probeSlot,
+-      ``probeOffset] do
++      ``probeOffset,
++      ``probeWriteAlong] do
+     match compileEntrypoint env nm with
+     | .ok _ => throwError s!"lean-svm#188 REGRESSION: `{nm}` compiled but must be refused"
+     | .error e =>
+@@ -215,7 +243,8 @@ run_cmd do
+       ``ctrlSlot,
+       ``ctrlOffset,
+       ``ctrlAfterSkip,
+-      ``ctrlCountSlot] do
++      ``ctrlCountSlot,
++      ``ctrlReadAlong] do
+     if let .error e := compileEntrypoint env nm then
+       throwError s!"lean-svm#188 REGRESSION: `{nm}` must compile: {e}"
+ 
