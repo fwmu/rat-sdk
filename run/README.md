@@ -19,3 +19,9 @@ A run can have 3,600 rows at most. That takes about 250,000 compute units and fi
 cargo build-sbf --arch v3 --tools-version v1.59
 npm install && npm test
 ```
+
+## Runs that are kept
+
+Public Solana servers drop old transactions, and a run's moves are only in its transaction. So the page also sends the signed transaction to a small store, `tapes/worker.js`. The store takes only what the player signed. The page plays what it gets from there again, and shows it only if the score is the one on Solana.
+
+A run that isn't on Solana yet stays in the browser, one for each player and day, until it's sent or too old.

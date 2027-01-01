@@ -1,0 +1,14 @@
+name = "ratsdk-run-tapes"
+main = "worker.js"
+compatibility_date = "2025-05-01"
+workers_dev = false
+preview_urls = false
+routes = [{ pattern = "ratsdk.fun/run/tapes*", zone_name = "ratsdk.fun" }]
+
+[[durable_objects.bindings]]
+name = "TAPES"
+class_name = "Tapes"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Tapes"]

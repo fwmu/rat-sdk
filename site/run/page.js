@@ -172,7 +172,7 @@ function finish() {
   if (mode === "film") { if (!g.over) { g.over = true; g.slow = 0; $("whose").textContent += " That was the whole run." } return }
   if (g.over) return; g.over = true; g.slow = 0; music(false);
   const score = g.run.score, was = best; mode = "over"; best = Math.max(best, score); marks();
-  if (score > 0) keep({ player: to58(g.player), day: g.day, tape: to64(tapeOf(g.run.moves)), score });
+  ready = null; if (score > 0) keep({ player: to58(g.player), day: g.day, tape: to64(tapeOf(g.run.moves)), score });
   count(score); $("gap").classList.toggle("new", score > was);
   $("gap").textContent = g.run.at >= MOST ? "You got to the end of the road!" : score > was ? was ? `New best! ${many(score - was)} more than before.` : "Your first run." : `${many(was - score + 1)} more to beat your best.`;
   offer(score); panes("over"); $("again").focus({ preventScroll: true });
@@ -182,9 +182,23 @@ function finish() {
 /** The score runs up to what it is. */
 function count(score) { const from = performance.now(), up = now => { if (mode !== "over") return; const t = still ? 1 : clamp((now - from) / 700); $("got").textContent = many(Math.round(score * (1 - (1 - t) ** 3))); if (t < 1) requestAnimationFrame(up) }; up(from) }
 let ready = null;
-/** The run that can be sent. It's kept, so that closing the page to get SOL doesn't lose it. */
-function keep(r) { ready = r; try { const old = JSON.parse(localStorage.getItem("run-kept")); if (old && old.player === r.player && old.day === r.day && old.score >= r.score) return } catch {} localStorage.setItem("run-kept", JSON.stringify(r)) }
-function offer(score) { tell(""); $("fill").hidden = true; $("put").hidden = !me || !score; $("put").disabled = false; $("put").textContent = "Put it on Solana" }
+/** Runs that aren't on Solana yet: the best of each player and day. They stay here until they're sent or too old, whoever plays in between. */
+const KEPT = "run-unsent";
+function unsent() {
+  let all = []; try { all = JSON.parse(localStorage.getItem(KEPT)) ?? [] } catch {}
+  try { const old = JSON.parse(localStorage.getItem("run-kept")); if (old) { all.push(old); localStorage.setItem(KEPT, JSON.stringify(all)); localStorage.removeItem("run-kept") } } catch {}   // there used to be room for one
+  return (Array.isArray(all) ? all : []).filter(r => r && typeof r.tape === "string" && r.score > 0 && r.day >= today() - 1);
+}
+const store = all => { try { localStorage.setItem(KEPT, JSON.stringify(all.slice(-20))) } catch {} };   // no room or not allowed: it can still be sent now
+/** Keeps a run, and gets the one to send: this one, or a better one from the same day that's still waiting. */
+function keep(r) {
+  const all = unsent(), old = all.find(k => k.player === r.player && k.day === r.day);
+  if (old && old.score >= r.score) return ready = old;
+  store([...all.filter(k => k !== old), r]); return ready = r;
+}
+/** It's on Solana, and so nothing lower from that day is needed any more. */
+const sent = r => store(unsent().filter(k => !(k.player === r.player && k.day === r.day && k.score <= r.score)));
+function offer(score) { tell(""); $("fill").hidden = true; $("put").hidden = !me || !score; $("put").disabled = false; $("put").textContent = ready && ready.score > score ? `Put your ${many(ready.score)} on Solana` : "Put it on Solana" }
 const OUR = { 12: "That run is too old. Solana takes today’s and yesterday’s.", 13: "Run a bit first.", 20: "Solana couldn’t read that run.", 21: "Solana says that you hit a crate.", 22: "Solana says that you hit a trap." };
 function wrong(e, to = say) {
   if (typeof e === "string") return to(e, true);
@@ -217,10 +231,10 @@ $("put").onclick = async () => {
       throw on === "devnet" ? "The faucet has no test SOL for you right now. Your run is kept, so try again later." : way === "wallet" ? `Your wallet needs ${need} SOL to send this one. Your run is kept.` : `This one costs ${inSol(cost)} SOL. Add ${need} SOL to your browser wallet. Your run is kept.`;
     }
     let { value } = await rpc(on, "getLatestBlockhash", { commitment: "confirmed" }); const m = message(from58(value.blockhash), run);
-    let bytes, sent = null;
+    let bytes, name = null;
     if (way === "wallet") {
       tell("Say yes in your wallet…");
-      ({ bytes, signature: sent } = await sign(theirs, Uint8Array.from([1, ...new Uint8Array(64), ...m])));
+      ({ bytes, signature: name } = await sign(theirs, Uint8Array.from([1, ...new Uint8Array(64), ...m])));
       // A wallet may set a fee or add its own check, and nothing else.
       if (bytes && !only(bytes, program(on), me, Uint8Array.from([0, run.day & 255, run.day >> 8, ...from64(run.tape)]))) throw "Your wallet gave back something else, so I didn’t send it.";
       ({ value } = await rpc(on, "getLatestBlockhash", { commitment: "confirmed" }));   // so that it waits long enough, whichever blockhash is in there
@@ -228,7 +242,7 @@ $("put").onclick = async () => {
       const secret = await crypto.subtle.importKey("pkcs8", Uint8Array.from([48, 46, 2, 1, 0, 48, 5, 6, 3, 43, 101, 112, 4, 34, 4, 32, ...seed]), "Ed25519", false, ["sign"]);
       bytes = Uint8Array.from([1, ...new Uint8Array(await crypto.subtle.sign("Ed25519", secret, m)), ...m]);
     }
-    const whole = bytes && to64(bytes), id = to58(sent ?? bytes.slice(1, 65)), see = ["See it on chain", `https://explorer.solana.com/tx/${id}${NETS[on].link}`], was = board.mine?.best ?? 0;
+    const whole = bytes && to64(bytes), id = to58(name ?? bytes.slice(1, 65)), see = ["See it on chain", `https://explorer.solana.com/tx/${id}${NETS[on].link}`], was = board.mine?.best ?? 0;
     tell("Solana is replaying your run…");
     // Only -32002 says for sure that it went nowhere. After anything else, like a lost connection, it may be on its way.
     if (whole) try { await rpc(on, "sendTransaction", whole, { encoding: "base64", preflightCommitment: "confirmed" }) } catch (e) { if (e.code === -32002) throw e }
@@ -237,7 +251,7 @@ $("put").onclick = async () => {
     else if (end === "late") tell("It didn’t get in on time. Try again.", true);
     else if (end === "unknown") tell("I lost the connection. It may still have counted:", true, see);
     else {
-      localStorage.removeItem("run-kept"); ready = null; await pause(400); await quietly(look);
+      sent(run); ready = null; quietly(() => archive(on, whole, id)); await pause(400); await quietly(look);
       await quietly(everyone);
       const place = run.day === today() ? ranked("today").findIndex(p => p.on === on && same(p.who, me)) : -1;
       tell(`Solana counted ${many(run.score)}${run.score > was ? ", your best yet!" : "."}${place >= 0 ? ` You’re number ${place + 1} today.` : ""}`, false, see, ["Post it", `https://x.com/intent/post?${new URLSearchParams({ text: `${many(run.score)} on rat run. solana replayed every move, so it’s real`, url: "https://ratsdk.fun/run/" + (on === "mainnet" ? "#" + to58(me) : "") })}`]);
@@ -266,31 +280,42 @@ const found = new Map(); let search = 0;
 async function past(on, address) {
   const all = [];
   for (let page = 0, before; page < 10; page++) {
-    const some = await rpc(on, "getSignaturesForAddress", address, { limit: 1000, commitment: "confirmed", ...before && { before } });
+    const some = await stubborn(() => rpc(on, "getSignaturesForAddress", address, { limit: 1000, commitment: "confirmed", ...before && { before } }));
     all.push(...some); if (some.length < 1000) break; before = some.at(-1).signature;
   }
   return all;
 }
+/** Our own store of runs that were sent. Public servers forget old transactions, and it doesn't. */
+const ARCHIVE = "/run/tapes", stubborn = async (f, tries = 4) => { for (let i = 0; ; i++) try { return await f() } catch (e) { if (i + 1 >= tries) throw e; await pause(700 * 2 ** i) } };
+async function archive(on, whole, signature) {
+  whole ??= (await stubborn(async () => await rpc(on, "getTransaction", signature, { encoding: "base64", maxSupportedTransactionVersion: 1, commitment: "confirmed" }) ?? Promise.reject())).transaction[0];
+  await stubborn(async () => { const r = await fetch(ARCHIVE, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ on, transaction: whole }) }); if (r.status >= 500) throw 0 });
+}
 async function find(on, player, score, when) {
-  const name = [on, to58(player), score, when].join();
+  const name = [on, to58(player), score, when].join(), fits = g => (when === null || g.day === when) && replay(seedOf(player, g.day), g.tape) === score;
   if (found.has(name)) return found.get(name);
+  try {
+    const r = await fetch(`${ARCHIVE}?${new URLSearchParams({ on, player: to58(player), score, ...when !== null && { day: when } })}`);
+    if (r.ok) { const { day, tape } = await r.json(), g = { player, day, tape: from64(tape) }; if (fits(g)) { found.set(name, g); return g } }
+  } catch {}
   // Anyone can send SOL to a player's record, but only a run is in the program's own history too.
   const [theirs, all] = await Promise.all([past(on, to58(await own(program(on), text("run"), player))), past(on, to58(program(on)))]), runs = new Set(all.map(s => s.signature));
+  let missed = false;
   for (const { signature } of theirs.filter(s => !s.err && runs.has(s.signature))) {
-    const t = await rpc(on, "getTransaction", signature, { encoding: "base64", maxSupportedTransactionVersion: 0, commitment: "confirmed" });
+    let t; try { t = await stubborn(() => rpc(on, "getTransaction", signature, { encoding: "base64", maxSupportedTransactionVersion: 1, commitment: "confirmed" })) } catch { missed = true; continue }
     if (!t || t.meta?.err) continue;
-    for (const g of games(from64(t.transaction[0]), program(on))) if (same(g.player, player) && (when === null || g.day === when) && replay(seedOf(player, g.day), g.tape) === score) { found.set(name, g); return g }
+    for (const g of games(from64(t.transaction[0]), program(on))) if (same(g.player, player) && fits(g)) { found.set(name, g); quietly(() => archive(on, t.transaction[0])); return g }
   }
-  throw "I can’t find that run any more.";
+  throw missed ? "Solana is busy. Try again in a moment." : "The score is on Solana, but this server doesn’t have the run any more.";
 }
 async function watch(player, score, when, on = net) {
   if (busy) return;
   const mine = ++search; for (const b of $("list").querySelectorAll("button")) b.disabled = true;
   try {
-    remark("Getting the run from Solana…");
+    remark("Getting the run…");
     const t = await find(on, player, score, when);
     if (mine !== search) return;
-    remark(""); mode = "film"; fresh(player, t.day, movesOf(t.tape)); $("whose").textContent = `${me && same(player, me) ? "Your" : brief(to58(player))} run for ${many(score)}, straight from Solana.`; panes("film"); music(true); $("mark").textContent = "";
+    remark(""); mode = "film"; fresh(player, t.day, movesOf(t.tape)); $("whose").textContent = `${me && same(player, me) ? "Your" : brief(to58(player))} run for ${many(score)}. Solana counted every move.`; panes("film"); music(true); $("mark").textContent = "";
   } catch (e) { if (mine === search) { sheet("best"); wrong(e, remark) } } finally { for (const b of $("list").querySelectorAll("button")) b.disabled = false }
 }
 $("stop").onclick = () => { search++; music(false); menu(); marks() };
@@ -455,7 +480,10 @@ async function open(go) {
   music(false); menu(); ready = null; named(); if (go) go();
   try { await look() } catch { if (at === search || !board) $("none").textContent = "I can’t reach Solana right now." }
   // A run from before that never got sent
-  try { const k = JSON.parse(localStorage.getItem("run-kept")); if (mode === "menu" && me && k && k.player === to58(me) && k.day >= today() - 1 && replay(seedOf(me, k.day), from64(k.tape)) === k.score && (k.score > (board?.mine?.best ?? 0) || k.day === today() && k.score > (board?.mine?.day === k.day ? board.mine.today : 0))) { ready = k; mode = "over"; best = Math.max(best, k.score); $("got").textContent = many(k.score); $("gap").textContent = "Your last run isn’t on Solana yet."; $("gap").classList.remove("new"); offer(k.score); panes("over") } } catch {}
+  if (at !== search || mode !== "menu" || !me) return;
+  const who = to58(me), had = board?.mine, worth = k => k.score > (had?.best ?? 0) || k.day === today() && k.score > (had?.day === k.day ? had.today : 0);
+  const k = unsent().filter(k => k.player === who && worth(k) && replay(seedOf(me, k.day), from64(k.tape)) === k.score).sort((a, b) => b.score - a.score)[0];
+  if (k) { ready = k; mode = "over"; best = Math.max(best, k.score); $("got").textContent = many(k.score); $("gap").textContent = "Your last run isn’t on Solana yet."; $("gap").classList.remove("new"); offer(k.score); panes("over") }
 }
 /** ratsdk.fun/run/#ADDRESS plays that player's best run. */
 async function shared() {
