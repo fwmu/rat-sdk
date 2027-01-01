@@ -1,0 +1,28 @@
+name: speed
+on: { push: { branches: [speed-test] } }
+permissions: { contents: read }
+jobs:
+  seen:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy: { fail-fast: false, matrix: { with: ["none", "308", "318", "318 319"] } }
+    steps:
+      - uses: actions/checkout@v4
+      - name: lean-svm with ${{ matrix.with }}
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          git clone -q https://github.com/aeyakovenko/lean-svm /tmp/l && cd /tmp/l && git checkout -q 0fd3e08ede4947f41be35a3548d4f6690d524f4a
+          git config user.name t; git config user.email t@t
+          for n in ${{ matrix.with }}; do [ $n = none ] || { git fetch -q origin pull/$n/head && git merge -q --no-edit FETCH_HEAD; }; done
+          git log --oneline -4
+          python3 "$GITHUB_WORKSPACE/time.py"
+          cp "$GITHUB_WORKSPACE"/Seen*.lean . && printf '\n[[lean_lib]]\nname = "Seen"\n\n[[lean_lib]]\nname = "SeenProof"\n' >> lakefile.toml
+      - name: Build, time and certify
+        shell: bash {0}
+        run: |
+          cd /tmp/l
+          lake build Seen SeenProof lean-svm > /tmp/log 2>&1 || { echo "::error::build: $(grep -A8 'error' /tmp/log | head -c 3000 | tr '\n' ' ')"; exit 1; }
+          for i in 1 2 3; do /usr/bin/time -f "whole %e s" lake exe lean-svm build Seen Seen.entrypoint -o seen.so --certify > /tmp/log 2>&1 || { echo "::error::certify: $(tail -20 /tmp/log | head -c 3000 | tr '\n' ' ')"; exit 1; }; echo "::notice::with ${{ matrix.with }}: $(grep -E 'RATTIME|whole' /tmp/log | tr '\n' ' ') $(wc -c < seen.so) bytes $(sha256sum < seen.so)"; done
+          lake exe lean-svm certify Seen Seen.entrypoint --so seen.so --kernel-proof --jobs 1 > /tmp/log 2>&1; ok=$?
+          echo "::notice::with ${{ matrix.with }}: $(grep -E 'kernel-proof PASS|^axioms:' /tmp/log | tr '\n' ' ') exit $ok"; exit $ok
