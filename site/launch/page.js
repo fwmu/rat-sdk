@@ -78,14 +78,14 @@ const price = (n, unit) => { const digits = Math.max(n < 1e12 ? 2 : 0, Math.min(
 function build(c) {
   const mint = to58(c.mint), maker = to58(c.maker), me = mine(), chip = (label, more) => el(more.href ? "a" : "button", { className: "b", textContent: label, ...more.href ? { target: "_blank", rel: "noopener" } : { type: "button" }, ...more });
   const post = `https://x.com/intent/post?text=${encodeURIComponent(`${c.name}, ${MAIN ? "a coin" : "a play coin"} on solana${MAIN ? "" : " devnet"} with its own rat`)}&url=${encodeURIComponent(`https://launch.ratsdk.fun/${where(c)}`)}`;
-  const v = { at: c.at, value: el("strong"), kv: el("div", { className: "kv" }), pct: el("div", { className: "pct" }), then: el("p", { style: "margin:2px 0 14px;font-size:14px" }), bar: el("div"), rows: el("tbody"), last: "", form: trader(), fees: el("div") };
+  const v = { at: c.at, value: el("strong"), kv: el("div", { className: "kv" }), pct: el("div", { className: "pct" }), then: el("p", { style: "margin:2px 0 14px;font-size:14px" }), bar: el("div"), rows: el("tbody"), last: "", form: trader(), fees: el("div", { className: "panel", hidden: true }) };
   const range = el("div", { className: "seg", id: "steps" }, ...[["1m", 60], ["5m", 300], ["15m", 900], ["1h", 3600]].map(([t, n]) => { const b = el("button", { type: "button", textContent: t }); b.dataset.n = n; b.setAttribute("aria-pressed", n === step); return b })); picks(range, b => { step = +b.dataset.n; localStorage.setItem("launch-step", step); view.chart.every(step); view.chart.set(bars(open)) });
   const plot = el("div", { id: "plot" }); v.chart = candleChart(plot, { format: price, volume: n => `${(n / 1e9).toFixed(n < 1e8 ? 4 : 2)} SOL` }); v.chart.every(step);
   const list = el("table", { className: "trades" }, el("thead", {}, el("tr", {}, ...["When", "Who", "", "SOL", c.ticker].map(t => el("th", { textContent: t })))), v.rows);
   $("one").replaceChildren(el("button", { type: "button", className: "crumb", textContent: "← All coins", onclick: () => { location.hash = "" } }),
-    el("div", { className: "top" }, plate(c.mint), el("div", { style: "min-width:0" }, el("p", { className: "tick" }, c.ticker, el("i", { className: "dot" })), el("h1", { textContent: c.name }), el("div", { className: "chips" }, chip(brief(mint), { onclick: e => copies(e.currentTarget, mint, "Copied"), title: "Copy the coin’s address" }), chip(maker === me ? "Made by you" : `Made by ${brief(maker)}`, { href: seen(maker) }), chip("Explorer", { href: seen(mint) }), chip("Share on X", { href: post })))),
+    el("div", { className: "top" }, plate(c.mint), el("div", { style: "min-width:0" }, el("p", { className: "tick" }, c.ticker, el("i", { className: "dot" })), el("h1", { textContent: c.name }), el("div", { className: "chips" }, chip(brief(mint), { onclick: e => copies(e.currentTarget, mint, "Copied"), title: "Copy the coin’s address" }), chip(maker === me ? "Made by you" : `Made by ${brief(maker)}`, { href: seen(maker) }), chip("Explorer", { href: seen(mint) }), chip("Share on X", { href: post }), MAIN ? chip("Report", { href: `https://github.com/fwmu/rat-sdk/issues/new?title=${encodeURIComponent(`Report a coin: ${mint}`)}&body=${encodeURIComponent("What is wrong with this coin or its picture?")}` }) : null))),
     el("div", { className: "sheet" }, el("div", { className: "col" }, el("div", { className: "panel" }, el("div", { className: "price" }, el("div", {}, el("small", { textContent: "Market cap" }), v.value), range), plot), el("div", { className: "panel last" }, el("h3", { textContent: "Trades" }), list)),
-      el("div", { className: "col side" }, v.form, el("div", { className: "panel curve" }, v.pct, v.then, v.bar, v.kv, v.fees))));
+      el("div", { className: "col side" }, v.form, v.fees, el("div", { className: "panel curve" }, v.pct, v.then, v.bar, v.kv))));
   v.rows.append(el("tr", {}, el("td", { colSpan: 5, textContent: c.trades ? "Reading them from Solana…" : "No trades yet. Be the first.", style: "text-align:left" })));
   return v;
 }
@@ -93,9 +93,17 @@ const kv = (label, value) => el("div", {}, el("small", { textContent: label }), 
 function paint() {
   const c = open, v = view, m = moves(c); v.value.replaceChildren(`${sol(cap(c), 2)} `, el("span", { textContent: "SOL " }), el("span", { className: m < 0 ? "down" : "up", textContent: Math.abs(m) >= .05 ? sign(m) : "" }));
   const stamp = `${c.trades}`; if (v.last !== stamp) { v.last = stamp; if (c.candles) v.chart.set(bars(c)); else v.last = "" }
-  v.pct.textContent = c.pool ? "Sold out" : `${(sold(c) * 100).toFixed(1)}%`; v.then.textContent = c.pool ? "It trades in its own pool now" : `sold. At 100% it becomes a pool nobody can empty`; v.bar.replaceChildren(meter(c));
+  v.pct.textContent = c.pool ? "Sold out" : `${(sold(c) * 100).toFixed(1)}%`; v.then.textContent = c.pool ? "It trades in its own pool now" : `sold. At 100% it moves into its own pool`; v.bar.replaceChildren(meter(c));
   v.kv.replaceChildren(kv("In it", `${sol(c.pool ? c.sol : c.sol - START_SOL, 3)} SOL`), kv(c.pool ? "Trades" : "Still to go", c.pool ? String(c.trades) : `${sol(RAISE - (c.sol - START_SOL), 2)} SOL`), kv("You have", bag ? many(bag) : "none"));
-  if (to58(c.maker) === mine() && c.fees) { if (!v.fees.firstChild) { const s = el("p", { className: "say", role: "status" }), b = el("button", { type: "button", className: "b wide2", style: "margin-top:16px" }); b.onclick = () => act(b, s, async k => { await send(k, [{ program: PROGRAM, accounts: [W(k.me), W(from58(c.at))], data: [3] }]); return ["They’re in your wallet."] }); v.fees.append(b, s); v.take = b } v.take.textContent = `Take your ${sol(c.fees, 6)} SOL of fees`; v.take.hidden = false } else if (v.take) v.take.hidden = true;
+  const earns = to58(c.maker) === mine(); v.fees.hidden = !earns;
+  if (earns) {
+    if (!v.take) {
+      v.take = el("button", { type: "button", className: "b go", textContent: "Claim" }); v.earned = el("strong"); v.earnSay = el("p", { className: "say", role: "status" });
+      v.take.onclick = () => act(v.take, v.earnSay, async k => { const got = sol(open.fees, 6); await send(k, [{ program: PROGRAM, accounts: [W(k.me), W(from58(c.at))], data: [3] }]); return [`${got} SOL is in your wallet.`] }).then(() => { v.take.disabled = !open?.fees });
+      v.fees.append(el("div", { className: "earn" }, el("div", {}, el("small", { textContent: "Your earnings" }), v.earned), v.take), el("p", { className: "hint", textContent: "You made this coin, so you get 1% of every trade." }), v.earnSay);
+    }
+    v.earned.replaceChildren(sol(c.fees, c.fees && c.fees < 1e7 ? 5 : 3), el("span", { textContent: " SOL" })); if (!v.take.classList.contains("work")) v.take.disabled = !c.fees;
+  }
   v.form.tell();
 }
 let listing = false, listed = -1;
