@@ -30,7 +30,7 @@ structure OnlyWhatWasShown (s : SvmState) (p c shown len : Ptr) : Prop where
 theorem bytes_of_word {s : SvmState} {a b : Ptr} (h : s.readU64 a = s.readU64 b) {k : Nat} (hk : k < 8) :
     s.mem (a + UInt64.ofNat k) = s.mem (b + UInt64.ofNat k) := by
   have := congrArg (fun w => (u64ToLeBytes w)[k]?) h
-  simp only [u64ToLeBytes_readU64_get _ _ _ hk] at this
+  rw [HandlerCpiWriteback.u64ToLeBytes_readU64_get _ _ _ hk, HandlerCpiWriteback.u64ToLeBytes_readU64_get _ _ _ hk] at this
   exact Option.some.inj this
 
 theorem step_on (a k : Ptr) (i : Nat) (h : k.toNat ≤ i) : a + UInt64.ofNat i = a + k + UInt64.ofNat (i - k.toNat) := by
@@ -89,7 +89,7 @@ theorem isSquads_sound {p : Ptr} {s s' : SvmState} (h : isSquads p s = .ok true 
   by_cases h1 : s.readU64 (p + 8) = 0x09af87c85e55b1b8 <;>
   by_cases h2 : s.readU64 (p + 16) = 0xf5a36cb6fb7efc2e <;>
   by_cases h3 : s.readU64 (p + 24) = 0xa8b79cacd468bf2f <;>
-  simp_all [readPubkey, squads, SolanaM.pure]
+  simp_all [readPubkey, squads, SolanaM.pure, SolanaM.bind, rawLoadU64]
 
 /-- If the check passes, the proposal on chain is the one that was shown, and nothing was changed. -/
 theorem check_sound {p c shown len : Ptr} {s s' : SvmState} (h : check p c shown len s = .ok () s') :
@@ -105,7 +105,7 @@ theorem check_sound {p c shown len : Ptr} {s s' : SvmState} (h : check p c shown
     _, _, ⟨l, rfl⟩, b, t, eq, r, rfl⟩ := h
   subst r
   obtain ⟨rfl, bytes⟩ := same_sound _ _ _ _ _ _ rfl eq
-  have long : s.readU64 (c + 80) = len := by simpa using l
-  exact ⟨rfl, o1, o2, by simpa using k1, by simpa using k2, by simpa using m, by simpa using e, long, by rw [← long]; exact bytes⟩
+  simp only [beq_iff_eq, decide_eq_true_eq] at l
+  exact ⟨rfl, o1, o2, by simpa using k1, by simpa using k2, by simpa using m, by simpa using e, l, by rw [← l]; exact bytes⟩
 
 end Seen

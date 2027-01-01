@@ -36,7 +36,7 @@ jobs:
         if: ${{ !cancelled() && steps.program.outcome == 'success' }}
         run: |
           bash ../say.sh lake exe lean-svm certify Seen Seen.entrypoint --so seen.so --kernel-proof --jobs 1
-          echo "::notice::$(grep PASS /tmp/log)"
+          echo "::notice::$(grep -E 'kernel-proof PASS|^axioms:' /tmp/log | tr '\n' ' ')"
       - if: always()
         uses: actions/cache/save@v4
         with: { path: seen/lean/.lake, key: "seen-lean-${{ github.sha }}-${{ github.run_attempt }}" }
