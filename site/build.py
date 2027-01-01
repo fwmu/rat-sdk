@@ -386,6 +386,14 @@ for f in ("gb.js", "signer.gb", "signer.json", "card.png"):
 for f in ("page.js", "read.js", "hill.webp", "hill-small.webp", "card.png"):
     shutil.copy(here / "seen" / f, out / "seen" / f)
 
+# The infection: who was picked, what was sent and who bought after that. ~/x-growth/ratsdk/infection writes data.json.
+(out / "infection").mkdir()
+(out / "infection" / "index.html").write_text((here / "infection.html").read_text().replace("{{STYLE}}", style))
+for f in ("page.js", "data.json", "card.png"):
+    shutil.copy(here / "infection" / f, out / "infection" / f)
+chart = (here / "launch" / "candles.js").read_text(); assert "AXIS = 66" in chart
+(out / "infection" / "candles.js").write_text(chart.replace("AXIS = 66", "AXIS = 84"))  # its prices are longer
+
 # The bounty. The page names one file by its size, so it has to be the one that's deployed.
 (out / "bounty").mkdir()
 (out / "bounty" / "index.html").write_text((here / "bounty.html").read_text().replace("{{STYLE}}", style))
