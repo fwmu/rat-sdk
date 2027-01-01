@@ -26,7 +26,7 @@ h1 { margin: 0; color: #fff; font-weight: 700; font-size: clamp(42px, 6.4vw, 78p
 .sub { margin: 18px auto 24px; max-width: 520px; font-size: 18px; font-weight: 500; color: var(--on-ground); text-align: center; text-wrap: balance }
 .b { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 16px; border: 0; border-radius: 12px; background: var(--card); box-shadow: var(--lift); color: var(--ink); font-size: 15px; font-weight: 650; text-decoration: none; white-space: nowrap; transition: transform .16s cubic-bezier(.2, .8, .2, 1), box-shadow .16s, opacity .16s } .b:hover { box-shadow: var(--lift2); transform: translateY(-1px) } .b:active { transform: scale(.975) } .b[disabled] { opacity: .5; cursor: default; transform: none }
 .b.go { background: var(--main); color: var(--on) } .b.xl { padding: 14px 24px; border-radius: 14px; font-size: 17px } .b.wide2 { width: 100%; min-height: 52px; font-size: 17px; border-radius: 14px } .b svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round }
-.cta { display: flex; justify-content: center; align-items: center; gap: 12px } .test { color: var(--on-ground) !important; display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 auto 18px; font-size: 14px; font-weight: 600; color: var(--ink) } .test i, .dot { width: 8px; height: 8px; border-radius: 50%; background: #fff; animation: beat 2.2s infinite } @keyframes beat { 0% { box-shadow: 0 0 0 0 #ffffff88 } 70%, 100% { box-shadow: 0 0 0 8px #ffffff00 } }
+.cta { display: flex; justify-content: center; align-items: center; gap: 12px } .test[hidden] { display: none !important } .test { color: var(--on-ground) !important; display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 auto 18px; font-size: 14px; font-weight: 600; color: var(--ink) } .test i, .dot { width: 8px; height: 8px; border-radius: 50%; background: #fff; animation: beat 2.2s infinite } @keyframes beat { 0% { box-shadow: 0 0 0 0 #ffffff88 } 70%, 100% { box-shadow: 0 0 0 8px #ffffff00 } }
 .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 54px 0 18px } .tools h2 { margin: 0 auto 0 0; font-size: 30px; font-weight: 700; letter-spacing: -.03em; line-height: 1; color: #fff }
 .seg { display: flex; gap: 3px; padding: 4px; border-radius: 13px; background: var(--sunk) } .seg button { padding: 7px 13px; border: 0; border-radius: 10px; background: none; color: var(--soft); font-size: 14px; font-weight: 650; transition: color .15s } .seg button[aria-pressed=true] { background: var(--card); box-shadow: var(--lift); color: var(--ink) } :root:not([data-theme=light]) .seg button[aria-pressed=true] { background: #35302d }
 .find { width: 190px; padding: 11px 14px; border: 0; border-radius: 13px; background: var(--card); box-shadow: var(--lift); color: var(--ink); font-size: 15px } .find::placeholder { color: var(--soft) }
@@ -71,7 +71,7 @@ footer { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-top: 72px; paddin
 </nav></header>
 <main>
 <section id="home">
-<p class="test"><i></i><span id="where">On Solana</span></p>
+<p class="test" hidden><i></i><span id="where">Play money on Solana’s test network</span></p>
 <h1>Launch a coin with your own rat</h1>
 <p class="sub">Pick a name, add a picture or get a rat. It takes about five seconds.</p>
 <div class="cta"><button type="button" class="b go xl" id="new2">Make a coin</button></div>

@@ -43,7 +43,7 @@ function card(c) {
 /** Until the program is on Solana nobody can make a coin. The page looks again every few seconds, and opens by itself. */
 function opening(yes) {
   soon = yes; drawn = ""; for (const b of [$("new"), $("new2")]) { b.disabled = yes; b.textContent = yes ? "Opening soon" : "Make a coin" }
-  $("where").textContent = yes ? "Opening on Solana mainnet soon" : MAIN ? "Real SOL. Experimental and not audited, so only use what you can lose" : "Play money on Solana’s test network";
+  $("where").textContent = yes ? "Opening on Solana mainnet soon" : "Play money on Solana’s test network"; $("where").parentElement.hidden = MAIN && !yes;
 }
 /** The coins are numbered, so the page works out where they live. It shows the latest `MOST`. */
 const MOST = 300, homes = new Map();
@@ -243,10 +243,10 @@ if (MAIN) {
     list.replaceChildren(...found.map(one => el("button", { type: "button", className: "b", onclick: () => use(one).then(k => { wait = null; box.close(); yes(k) }, e => { console.warn(e); say($("pick-say"), "It didn’t connect. Try again.", true) }) }, /^data:image\//.test(one.icon) ? el("img", { src: one.icon, alt: "", width: 24, height: 24 }) : null, one.app ? "Use my wallet app" : one.name)));
     box.showModal(); box.onclose = () => { wait?.(Error("No wallet picked.")); wait = null };
   }));
-  $("where").textContent = "Real SOL. Experimental and not audited, so only use what you can lose";
   const name = localStorage.getItem("launch-wallet"); if (name) (async () => { for (let i = 0; i < 10; i++) { const one = w.wallets().find(x => x.name === name); if (one) return use(one, true).catch(() => {}); await new Promise(r => setTimeout(r, 100)) } })();
 }
 
+if (!MAIN) $("where").parentElement.hidden = false;
 refill();
 await Promise.allSettled([look().catch(e => { $("coins").replaceChildren(el("p", { className: "empty", textContent: e.message })) }), location.hash && route()]);
 let beat = 0; setInterval(() => { if (document.hidden) return; if (open) fresh().catch(() => {}); if (++beat % 2 === 0) look().catch(() => {}) }, 8000);
