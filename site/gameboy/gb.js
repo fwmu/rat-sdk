@@ -142,6 +142,10 @@ export function gameboy(rom) {
     picture,
     /** Runs to the end of this frame, with these buttons down: 1 right, 2 left, 4 up, 8 down, 16 A, 32 B. */
     frame(down) { keys = down; const was = frames; while (frames === was) tick(step()) },
+    /** Runs for so many machine cycles, with no button down. About 2,100 are a millisecond at the double speed that the signer uses. */
+    run(n) { keys = 0; while (n > 0) { const m = step(); tick(m); n -= m } },
+    /** The other side of the link cable gives the clock for one byte, and gets one. Nothing comes back if the Game Boy isn't waiting for it. */
+    swap(byte) { if (!(high[2] & 128) || high[2] & 1) return -1; const back = high[1]; high[1] = byte; high[2] &= 127; return back },
     read: (p, n) => Uint8Array.from({ length: n }, (_, i) => rd(p + i)),
   }
 }
