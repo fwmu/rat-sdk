@@ -311,6 +311,7 @@ CARDS = [
     ("play", "bounty", "Break the vault, win $500", "1,872 bytes, and all the code is public. The first one in gets paid.", "Devnet, until 28 February 2027"),
     ("play", "piggy", "Piggy bank", "Pick its rules in plain English, then let the thieves in.", "No wallet, no code"),
     ("play", "gameboy", "Game Boy signer", "Send SOL from a Game Boy Color. Its transaction reader is written in Lean.", "In your browser, or download the ROM"),
+    ("check", "seen", "What are you approving?", "Paste a Squads proposal, and read what it really does before you vote.", "Squads v4, on mainnet"),
     ("check", "fat", "How fat is your program?", "Paste the address of any Solana program, and a rat weighs it.", "Any program on mainnet"),
     ("check", "hungry", "How hungry is it?", "See how much compute a program eats.", "Any program on mainnet"),
     ("check", "race", "The race", "The same program in six languages, attacked the same way.", "Real measurements"),
@@ -382,7 +383,7 @@ for f in ("gb.js", "signer.gb", "signer.json", "card.png"):
 # Seen: what a multisig proposal really does.
 (out / "seen").mkdir()
 (out / "seen" / "index.html").write_text((here / "seen.html").read_text().replace("{{STYLE}}", style))
-for f in ("page.js", "read.js"):
+for f in ("page.js", "read.js", "hill.webp", "hill-small.webp", "card.png"):
     shutil.copy(here / "seen" / f, out / "seen" / f)
 
 # The bounty. The page names one file by its size, so it has to be the one that's deployed.

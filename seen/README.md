@@ -18,6 +18,8 @@ a single byte, the whole transaction fails, and there is no vote. It holds no mo
 2. **The compiled file does what the program does.** That is the certificate that `lean-svm certify --kernel-proof` writes about the exact bytes of the file, 2,528 of them, with
    SHA-256 `34c553e70372a640e54de089e2ca8d2f24c09abff55e3cdab10e6385cd5f4d1a`. If the program refuses, the file never succeeds.
 
+That file is on devnet, at `A6zkTwVGEXBqKLJujrPyKfkMkrjnuNSTEPzuQxAJwBqv`. To compare: `solana program dump -u d A6zkTwVGEXBqKLJujrPyKfkMkrjnuNSTEPzuQxAJwBqv seen.so && shasum -a 256 seen.so`.
+
 You still have to trust Lean, lean-svm's model of Solana's virtual machine and of how the runtime passes accounts, and that Squads v4 keeps its proposals the way we read them.
 
 ## What it doesn't do
@@ -31,7 +33,7 @@ You still have to trust Lean, lean-svm's model of Solana's virtual machine and o
 
 ## Two versions
 
-`src` has an earlier version in Rattle, which takes the SHA-256 of the proposal in place of all of it. So it works for a proposal of any size, but a
+`src` has an earlier version in [Rattle](https://github.com/anthropics/rattle), which takes the SHA-256 of the proposal in place of all of it. So it works for a proposal of any size, but a
 device that only sees the transaction can't read the proposal in it. The proof of the compiled file is only about the version in Lean.
 
 `npm test` tries to cheat both, with one changed byte at every place of a proposal. `real.test.js` does it with the real Squads program from

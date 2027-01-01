@@ -115,7 +115,7 @@ $("send").onsubmit = async e => {
     const data = new Uint8Array(12); data[0] = 2; new DataView(data.buffer).setBigUint64(4, n, true);
     const message = Uint8Array.from([1, 0, 1, 3, ...me, ...to, ...SYSTEM, ...from58(value.blockhash), 1, 2, 2, 0, 1, 12, ...data]);
     waiting = { on, message, checker, last: value.lastValidBlockHeight };
-    start(message, 4);
+    start(message, at.line);
     say("Check it on the Game Boy, then press Start.");
   } catch (e) { wrong(e) } finally { $("go").disabled = false }
 };
@@ -232,9 +232,10 @@ $("load").onclick = () => {
   try {
     const m = messageOf($("tx").value);
     if (m.length > ROOM) throw "It’s too big.";
-    waiting = null; start(m, 4); say("Press A to read on.");
+    waiting = null; start(m, at.line); say("Press A to read on.");
   } catch (e) { wrong(e) }
 };
+$("vote").onclick = () => { waiting = null; start(null, 4); say("You’re voting in a Squads multisig. Press A to see what the proposal does.") };
 $("scam").onclick = () => { waiting = null; start(null, 2); say("“Claim FREE airdrop!” Press A to see what it really does.") };
 
 // ---- the tabs ----
