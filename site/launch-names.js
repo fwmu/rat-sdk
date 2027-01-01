@@ -11,9 +11,15 @@ export function nameIn(data) {
   }
   return null;
 }
+/** The name of a coin, null if there's no such coin, or undefined if Solana didn't answer. The free connection turns some requests away, so it asks a few times. */
 async function look(mint) {
-  const r = await fetch("https://solana-rpc.publicnode.com", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "getAccountInfo", params: [mint, { encoding: "base64", commitment: "confirmed" }] }) }), { result } = await r.json();
-  return result?.value?.owner === TOKEN_2022 ? nameIn(Uint8Array.from(atob(result.value.data[0]), c => c.charCodeAt(0))) : null;
+  for (let i = 0; i < 6; i++) {
+    if (i) await new Promise(r => setTimeout(r, 250 * i));
+    try {
+      const r = await fetch("https://solana-rpc.publicnode.com", { method: "POST", headers: { "content-type": "application/json", "user-agent": "Mozilla/5.0" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "getAccountInfo", params: [mint, { encoding: "base64", commitment: "confirmed" }] }), signal: AbortSignal.timeout(3000) }), { result } = await r.json();
+      if (result) return result.value?.owner === TOKEN_2022 ? nameIn(Uint8Array.from(atob(result.value.data[0]), c => c.charCodeAt(0))) : null;
+    } catch {}
+  }
 }
 export default {
   async fetch(request, env, context) {
@@ -22,8 +28,9 @@ export default {
     const mint = Uint8Array.from(m[2].match(/../g), h => parseInt(h, 16)), open = { "access-control-allow-origin": "*", "x-content-type-options": "nosniff" };
     if (m[1] === "r") return new Response(rat(mint, 512).replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" '), { headers: { ...open, "content-type": "image/svg+xml", "cache-control": "public, max-age=31536000, immutable", "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'" } });
     const key = new Request(SITE + "/c/" + m[2]), kept = await caches.default.match(key); if (kept) return kept;
-    const at = to58(mint), found = await look(at).catch(() => null); if (!found) return Response.json({ error: "no such coin, or Solana didn’t answer" }, { status: 404, headers: { ...open, "cache-control": "no-store" } });
-    const image = `${SITE}/r/${m[2]}.svg`, answer = Response.json({ ...found, description: "A coin with its own rat, from launch.ratsdk.fun.", image, external_url: `${SITE}/#coin=${at}`, properties: { files: [{ uri: image, type: "image/svg+xml" }], category: "image" } }, { headers: { ...open, "cache-control": "public, max-age=86400" } });
-    context.waitUntil(caches.default.put(key, answer.clone())); return answer;
+    const at = to58(mint), found = await look(at); if (found === null) return Response.json({ error: "no such coin" }, { status: 404, headers: { ...open, "cache-control": "no-store" } });
+    const image = `${SITE}/r/${m[2]}.svg`, answer = Response.json({ ...found, description: "A coin with its own rat, from launch.ratsdk.fun.", image, external_url: `${SITE}/#coin=${at}`, properties: { files: [{ uri: image, type: "image/svg+xml" }], category: "image" } }, { headers: { ...open, "cache-control": found ? "public, max-age=86400" : "no-store" } });
+    // Without an answer it still gives the picture. The name is in the coin itself.
+    if (found) context.waitUntil(caches.default.put(key, answer.clone())); return answer;
   },
 };
