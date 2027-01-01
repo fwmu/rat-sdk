@@ -1,0 +1,31 @@
+name: practical
+on: { push: { branches: [practical-market] } }
+permissions: { contents: read }
+jobs:
+  prove:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        id: c
+        with: { path: /tmp/p, key: "perc-6caf145-x", restore-keys: perc-6caf145- }
+      - name: Dependencies
+        if: steps.c.outputs.cache-matched-key == ''
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          export PATH="$HOME/.elan/bin:$PATH"
+          git clone -q https://github.com/aeyakovenko/percolator-lean /tmp/p && cd /tmp/p && git checkout -q 6caf145
+          time lake build Percolator.Core.Proofs.TakeoverCalls Percolator.Core.Proofs.Price Percolator.Core.Proofs.Cranks
+      - uses: actions/cache/save@v4
+        if: steps.c.outputs.cache-matched-key == ''
+        with: { path: /tmp/p, key: perc-6caf145-1 }
+      - name: Prove
+        shell: bash {0}
+        run: |
+          command -v elan || curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          export PATH="$HOME/.elan/bin:$PATH"; say() { echo "::$1::$(head -c 3500 | sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g')"; }
+          cp -R src/. /tmp/p/; cd /tmp/p
+          [ -f Percolator/Core/Proofs/PracticalMarket.lean ] || { echo "dependencies only" | say notice; exit 0; }
+          lake build Percolator.Core.Proofs.PracticalMarket > /tmp/log 2>&1; code=$?
+          grep -v '^✔\|Replayed' /tmp/log | tail -c 3400 | say $([ $code = 0 ] && echo notice || echo error); exit $code
