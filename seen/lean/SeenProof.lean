@@ -41,7 +41,7 @@ theorem step_on (a k : Ptr) (i : Nat) (h : k.toNat ≤ i) : a + UInt64.ofNat i =
   have := k.toNat_lt
   omega
 
-theorem same_sound : ∀ (m : Nat) (a b n : UInt64) (s s' : SvmState), n.toNat = m → same a b n s = .ok true s' →
+theorem same_sound : ∀ (m : Nat) (a b n : UInt64) (s s' : SvmState), n.toNat = m → same a b n s = .ok () s' →
     s' = s ∧ ∀ i < n.toNat, s.mem (a + UInt64.ofNat i) = s.mem (b + UInt64.ofNat i) := by
   intro m
   induction m using Nat.strongRecOn with
@@ -55,60 +55,53 @@ theorem same_sound : ∀ (m : Nat) (a b n : UInt64) (s s' : SvmState), n.toNat =
     · by_cases eight : 8 ≤ n
       · simp only [dif_neg zero, dif_pos eight] at h
         replace h := of_inputAddr_bind (of_inputAddr_bind h)
-        simp only [Bind.bind, SolanaM.bind, rawLoadU64] at h
-        by_cases eq : s.readU64 (a + (n - 8)) = s.readU64 (b + (n - 8))
-        · simp only [eq, bne_self_eq_false, Bool.false_eq_true, ↓reduceIte] at h
-          have lt := less (k := 8) (by decide) eight
-          obtain ⟨rfl, rest⟩ := ih _ (hm ▸ lt) _ _ _ _ _ rfl h
-          refine ⟨rfl, fun i hi => ?_⟩
-          by_cases early : i < (n - 8).toNat
-          · exact rest i early
-          · have e : (8 : UInt64).toNat = 8 := rfl
-            have size := UInt64.toNat_sub_of_le _ _ eight
-            rw [step_on a (n - 8) i (by omega), step_on b (n - 8) i (by omega)]
-            exact bytes_of_word eq (by omega)
-        · simp [bne_iff_ne.mpr eq, Pure.pure, SolanaM.pure] at h
+        simp only [bind_ok_iff, require_ok_iff, rawLoadU64_ok_iff] at h
+        obtain ⟨_, _, ⟨rfl, rfl⟩, _, _, ⟨rfl, rfl⟩, _, _, ⟨eq, rfl⟩, h⟩ := h
+        replace eq := eq_of_beq eq
+        have lt := less (k := 8) (by decide) eight
+        obtain ⟨rfl, rest⟩ := ih _ (hm ▸ lt) _ _ _ _ _ rfl h
+        refine ⟨rfl, fun i hi => ?_⟩
+        by_cases early : i < (n - 8).toNat
+        · exact rest i early
+        · have e : (8 : UInt64).toNat = 8 := rfl
+          have size := UInt64.toNat_sub_of_le _ _ eight
+          rw [step_on a (n - 8) i (by omega), step_on b (n - 8) i (by omega)]
+          exact bytes_of_word eq (by omega)
       · simp only [dif_neg zero, dif_neg eight] at h
         replace h := of_inputAddr_bind (of_inputAddr_bind h)
-        simp only [Bind.bind, SolanaM.bind, rawLoadU8] at h
-        by_cases eq : s.readU8 (a + (n - 1)) = s.readU8 (b + (n - 1))
-        · simp only [eq, bne_self_eq_false, Bool.false_eq_true, ↓reduceIte] at h
-          have one := one_le zero
-          have lt := less (k := 1) (by decide) one
-          obtain ⟨rfl, rest⟩ := ih _ (hm ▸ lt) _ _ _ _ _ rfl h
-          refine ⟨rfl, fun i hi => ?_⟩
-          by_cases early : i < (n - 1).toNat
-          · exact rest i early
-          · have e : (1 : UInt64).toNat = 1 := rfl
-            have size := UInt64.toNat_sub_of_le _ _ one
-            have last : i - (n - 1).toNat = 0 := by omega
-            have z : ∀ q : UInt64, q + UInt64.ofNat 0 = q := fun q => UInt64.add_zero q
-            rw [step_on a (n - 1) i (by omega), step_on b (n - 1) i (by omega), last, z, z]
-            exact eq
-        · simp [bne_iff_ne.mpr eq, Pure.pure, SolanaM.pure] at h
+        simp only [bind_ok_iff, require_ok_iff, rawLoadU8_ok_iff] at h
+        obtain ⟨_, _, ⟨rfl, rfl⟩, _, _, ⟨rfl, rfl⟩, _, _, ⟨eq, rfl⟩, h⟩ := h
+        replace eq := eq_of_beq eq
+        have one := one_le zero
+        have lt := less (k := 1) (by decide) one
+        obtain ⟨rfl, rest⟩ := ih _ (hm ▸ lt) _ _ _ _ _ rfl h
+        refine ⟨rfl, fun i hi => ?_⟩
+        by_cases early : i < (n - 1).toNat
+        · exact rest i early
+        · have e : (1 : UInt64).toNat = 1 := rfl
+          have size := UInt64.toNat_sub_of_le _ _ one
+          have last : i - (n - 1).toNat = 0 := by omega
+          have z : ∀ q : UInt64, q + UInt64.ofNat 0 = q := fun q => UInt64.add_zero q
+          rw [step_on a (n - 1) i (by omega), step_on b (n - 1) i (by omega), last, z, z]
+          exact eq
 
-theorem isSquads_sound {p : Ptr} {s s' : SvmState} (h : isSquads p s = .ok true s') : s' = s ∧ readPubkey s p = squads := by
+theorem isSquads_sound {p : Ptr} {s s' : SvmState} (h : isSquads p s = .ok () s') : s' = s ∧ readPubkey s p = squads := by
   unfold isSquads at h
-  simp only [Bind.bind, SolanaM.bind, rawLoadU64, Pure.pure, SolanaM.pure] at h
-  by_cases h0 : s.readU64 p = 0x6823e247cec48106 <;>
-  by_cases h1 : s.readU64 (p + 8) = 0x09af87c85e55b1b8 <;>
-  by_cases h2 : s.readU64 (p + 16) = 0xf5a36cb6fb7efc2e <;>
-  by_cases h3 : s.readU64 (p + 24) = 0xa8b79cacd468bf2f <;>
-  simp_all [readPubkey, squads, SolanaM.pure, SolanaM.bind, rawLoadU64]
+  simp only [bind_ok_iff, require_ok_iff, rawLoadU64_ok_iff] at h
+  obtain ⟨_, _, ⟨rfl, rfl⟩, _, _, ⟨a, rfl⟩, _, _, ⟨rfl, rfl⟩, _, _, ⟨b, rfl⟩, _, _, ⟨rfl, rfl⟩, _, _, ⟨c, rfl⟩, _, _, ⟨rfl, rfl⟩, d, rfl⟩ := h
+  exact ⟨rfl, by simp only [readPubkey, squads, eq_of_beq a, eq_of_beq b, eq_of_beq c, eq_of_beq d]⟩
 
 /-- If the check passes, the proposal on chain is the one that was shown, and nothing was changed. -/
 theorem check_sound {p c shown len : Ptr} {s s' : SvmState} (h : check p c shown len s = .ok () s') :
     s' = s ∧ OnlyWhatWasShown s p c shown len := by
   unfold check at h
   simp only [bind_ok_iff, require_ok_iff, rawLoadU64_ok_iff, pubkeyEq_ok_iff] at h
-  obtain ⟨b1, t1, o1, _, _, ⟨r1, rfl⟩, b2, t2, o2, _, _, ⟨r2, rfl⟩, h⟩ := h
-  subst r1 r2
+  obtain ⟨_, _, o1, _, _, o2, h⟩ := h
   obtain ⟨rfl, o1⟩ := isSquads_sound o1
   obtain ⟨rfl, o2⟩ := isSquads_sound o2
   obtain ⟨_, _, ⟨rfl, rfl⟩, _, _, ⟨_, rfl⟩, _, _, ⟨rfl, rfl⟩, _, _, ⟨_, rfl⟩, _, _, ⟨rfl, rfl⟩, _, _, ⟨k1, rfl⟩,
     _, _, ⟨rfl, rfl⟩, _, _, ⟨k2, rfl⟩, _, _, ⟨rfl, rfl⟩, _, _, ⟨m, rfl⟩, _, _, ⟨rfl, rfl⟩, _, _, ⟨rfl, rfl⟩, _, _, ⟨e, rfl⟩,
-    _, _, ⟨l, rfl⟩, b, t, eq, r, rfl⟩ := h
-  subst r
+    _, _, ⟨l, rfl⟩, eq⟩ := h
   obtain ⟨rfl, bytes⟩ := same_sound _ _ _ _ _ _ rfl eq
   simp only [beq_iff_eq, decide_eq_true_eq] at l
   exact ⟨rfl, o1, o2, by simpa using k1, by simpa using k2, by simpa using m, by simpa using e, l, by rw [← l]; exact bytes⟩

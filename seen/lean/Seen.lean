@@ -21,16 +21,16 @@ def notAProposal : UInt64 := 11
 def otherProposal : UInt64 := 12
 def notWhatYouSaw : UInt64 := 13
 
-/-- Whether the 32 bytes at `p` are SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf, version 4 of Squads. -/
-@[noinline] def isSquads (p : Ptr) : SolanaM Bool := do
+/-- The 32 bytes at `p` have to be SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf, version 4 of Squads. -/
+@[noinline] def isSquads (p : Ptr) : SolanaM Unit := do
   let a ← rawLoadU64 p
-  if a != 0x6823e247cec48106 then return false
+  SolanaM.require (a == 0x6823e247cec48106) notSquads
   let b ← rawLoadU64 (p + 8)
-  if b != 0x09af87c85e55b1b8 then return false
+  SolanaM.require (b == 0x09af87c85e55b1b8) notSquads
   let c ← rawLoadU64 (p + 16)
-  if c != 0xf5a36cb6fb7efc2e then return false
+  SolanaM.require (c == 0xf5a36cb6fb7efc2e) notSquads
   let d ← rawLoadU64 (p + 24)
-  return d == 0xa8b79cacd468bf2f
+  SolanaM.require (d == 0xa8b79cacd468bf2f) notSquads
 
 theorem less {n k : UInt64} (pos : 0 < k.toNat) (le : k ≤ n) : (n - k).toNat < n.toNat := by
   have := UInt64.le_iff_toNat_le.mp le
@@ -40,24 +40,24 @@ theorem one_le {n : UInt64} (h : ¬ n = 0) : (1 : UInt64) ≤ n := by
   have : n.toNat ≠ 0 := fun z => h (UInt64.toNat_inj.mp z)
   exact UInt64.le_iff_toNat_le.mpr (by show 1 ≤ n.toNat; omega)
 
-/-- Whether the `n` bytes at `a` and at `b` are the same. From the end, eight at a time, and the last few one by one.
+/-- The `n` bytes at `a` and at `b` have to be the same. From the end, eight at a time, and the last few one by one.
 (From the end, because `--certify` gives up on a loop that moves a pointer through an account: its range grows by eight a turn.
 `inputAddr` is for the certificate too: it shows that the loop reads the transaction's input and nothing else.) -/
-def same (a b n : UInt64) : SolanaM Bool :=
-  if zero : n = 0 then pure true
+def same (a b n : UInt64) : SolanaM Unit :=
+  if zero : n = 0 then pure ()
   else if eight : 8 ≤ n then do
     let p ← inputAddr (a + (n - 8)) 8
     let q ← inputAddr (b + (n - 8)) 8
     let x ← rawLoadU64 p
     let y ← rawLoadU64 q
-    if x != y then return false
+    SolanaM.require (x == y) notWhatYouSaw
     same a b (n - 8)
   else do
     let p ← inputAddr (a + (n - 1)) 1
     let q ← inputAddr (b + (n - 1)) 1
     let x ← rawLoadU8 p
     let y ← rawLoadU8 q
-    if x != y then return false
+    SolanaM.require (x == y) notWhatYouSaw
     same a b (n - 1)
 termination_by n.toNat
 decreasing_by
@@ -66,10 +66,8 @@ decreasing_by
 
 /-- `p` is the proposal and `c` what it does, as the runtime lays accounts out. `shown` are the `len` bytes that were signed. -/
 @[inline] def check (p c shown len : Ptr) : SolanaM Unit := do
-  let squadsP ← isSquads (p + 40)
-  SolanaM.require squadsP notSquads
-  let squadsC ← isSquads (c + 40)
-  SolanaM.require squadsC notSquads
+  isSquads (p + 40)
+  isSquads (c + 40)
   let pLen ← rawLoadU64 (p + 80)
   SolanaM.require (pLen ≥ 48) notAProposal
   let cLen ← rawLoadU64 (c + 80)
@@ -84,8 +82,7 @@ decreasing_by
   let cNumber ← rawLoadU64 (c + 160)
   SolanaM.require (pNumber == cNumber) otherProposal
   SolanaM.require (cLen == len) notWhatYouSaw
-  let seen ← same (c + 88) shown cLen
-  SolanaM.require seen notWhatYouSaw
+  same (c + 88) shown cLen
 
 /-- Exactly two accounts, and neither is a copy of an earlier one. -/
 def entrypoint (input : Ptr) : SolanaM Unit := do
