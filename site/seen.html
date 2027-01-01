@@ -23,7 +23,7 @@
 body { background: var(--ground); color: var(--text); font-family: Figtree, system-ui, sans-serif; font-size: 17px } [hidden] { display: none !important }
 header { position: absolute; z-index: 4; inset: 0 0 auto; border: 0; background: none } header nav { position: relative; display: flex; align-items: center; gap: 4px; width: max-content; max-width: calc(100% - 44px); height: 56px; margin: 0 auto; padding: 0 14px 0 16px; border-radius: 0 0 22px 22px; background: #000 }
 header nav::before, header nav::after { content: ""; position: absolute; top: 0; width: 18px; height: 18px; background: #000; mask: radial-gradient(circle at 0 100%, #0000 17.5px, #000 18px) } header nav::before { left: -17.5px } header nav::after { right: -17.5px; mask: radial-gradient(circle at 100% 100%, #0000 17.5px, #000 18px) }
-nav .home { display: flex; align-items: center; gap: 9px; margin: 0 22px 0 0; color: #fff; font-size: 17px; font-weight: 700; letter-spacing: -.02em } nav .home img { width: 30px; height: 30px; border-radius: 8px } nav a.in-page { padding: 8px 12px; color: #c9c4c1; font-size: 15px; font-weight: 550; text-decoration: none } nav a.in-page:hover { color: #fff } #lamp { margin: 0 0 0 6px }
+nav .home:hover { color: #fff } nav .home { display: flex; align-items: center; gap: 9px; margin: 0 22px 0 0; color: #fff; font-size: 17px; font-weight: 700; letter-spacing: -.02em } nav .home img { width: 30px; height: 30px; border-radius: 8px } nav a.in-page { padding: 8px 12px; color: #c9c4c1; font-size: 15px; font-weight: 550; text-decoration: none } nav a.in-page:hover { color: #fff } #lamp { margin: 0 0 0 6px }
 .hill { position: absolute; z-index: -1; inset: 0 0 auto; height: max(900px, 62vw); background: url(hill.webp) center bottom / cover; mask-image: linear-gradient(#000 80%, #0000) } :root:not([data-theme=light]) .hill { filter: brightness(.7) contrast(1.12) saturate(1.1) }
 main { position: relative; max-width: 1120px; margin: 0 auto; padding: 132px 24px 72px }
 h1 { max-width: 860px; margin: 0 auto; color: #fff; font-size: clamp(46px, 7.2vw, 92px); font-weight: 750; line-height: .98; letter-spacing: -.05em; text-align: center; text-wrap: balance; text-shadow: 0 2px 30px #7a1c0a40 }
@@ -58,7 +58,7 @@ footer { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-top: 90px; paddin
 <h1>See what you’re really approving</h1>
 <p class="sub">When you approve a Squads proposal, you sign its address. What it does isn’t in there. Read it here first.</p>
 <form class="ask" id="ask"><input id="at" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Address of a proposal" placeholder="Squads proposal address"><button class="b go" id="go">Read it</button></form>
-<p class="try">No proposal at hand? <button type="button" class="link" id="example">See an example</button></p>
+<p class="try">No proposal at hand? <button type="button" class="link" id="example">Read one of ours</button></p>
 <div id="out" role="status"></div>
 
 <h2>A hacked computer can lie</h2>
@@ -66,7 +66,7 @@ footer { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-top: 90px; paddin
 <div class="two"><div class="box"><small>What your screen shows</small><strong>Send 5 SOL</strong><p>to <span class="who">a friend</span></p></div><div class="box"><small>What the proposal does</small><strong>Send 5 SOL</strong><p>to <span class="who thief">a thief</span></p></div></div>
 <div class="vote"><button type="button" class="b" id="plain">Approve it</button><button type="button" class="b go" id="checked">Approve it with Seen</button></div>
 <p id="then" role="status"></p>
-<p class="note">This is an animation. <a href="https://github.com/fwmu/rat-sdk/blob/main/seen/real.test.js">The test behind it</a> does the same with the Squads program from mainnet. On devnet: <a href="https://explorer.solana.com/tx/BH67V7aqSwfEZyFGvgcFYpPJQoRd8ggREYbWUSEq2eMqiPKRaGqyiLgWR5ggaFDrprTmoDEpToTn5Yt7JaERvzy?cluster=devnet">the refused vote</a> and <a href="https://explorer.solana.com/tx/5jR2EKnWzdYqecMgVEGgpUyW7i62d9QhFif46n1Moo6PdGMuK9kfxq1rGMFmXgzEKzx5Caeuwjq78EuJeKv1B9dM?cluster=devnet">the one that counts</a>.</p>
+<p class="note">This is an animation. <a href="https://github.com/fwmu/rat-sdk/blob/main/seen/real.test.js">The test behind it</a> does the same with the Squads program from mainnet. On mainnet: <a href="https://explorer.solana.com/tx/369bMYzjfrKiFQra54B4jVpYcMeRjsfhSHu3JLqrLaMcBkexAuAe5b2k67KeqrgjeJtAPK3mi9ir7k8Q2k9g8LaR">the refused vote</a> and <a href="https://explorer.solana.com/tx/5U1xh6HfsoHKdAsRAoHK5o4g2G82LxkRTrJ8xpCXLjNmJxxjniTRMs7CobHR3TjSD3Cgo8L2fJjpUVsgmZB9fiW3">the one that counts</a>.</p>
 
 <h2>How Seen stops it</h2>
 <div class="how"><div><h3>You sign what you saw</h3><p>Your signing device puts the proposal that it showed you into the same transaction as your approval.</p></div><div><h3>Solana compares</h3><p>Seen is a small program. It reads the real proposal on chain and compares every byte.</p></div><div><h3>No match, no vote</h3><p>If one byte differs, the whole transaction fails, and your approval with it.</p></div></div>

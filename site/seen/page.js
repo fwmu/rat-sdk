@@ -16,12 +16,12 @@ function step(s) {
   return li;
 }
 /** `t` is the content, `p` the proposal and `m` the multisig, if we have them. */
-async function show({ t, data, all, p, m, example }) {
-  const lines = t.kind === "settings" ? t.lines : explain(t, all), unknown = lines.filter((s) => s.unknown).length, vault = t.kind === "transfers" && !example ? await vaultAt(t.multisig, t.vaultNumber) : null;
+async function show({ t, data, all, p, m }) {
+  const lines = t.kind === "settings" ? t.lines : explain(t, all), unknown = lines.filter((s) => s.unknown).length, vault = t.kind === "transfers" ? await vaultAt(t.multisig, t.vaultNumber) : null;
   const sum = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", data)), (b) => b.toString(16).padStart(2, "0")).join("").toUpperCase();
   const votes = p && m ? `${p.yes.length} of ${m.need} votes` : p ? `${p.yes.length} ${p.yes.length === 1 ? "vote" : "votes"}` : "";
   $("out").replaceChildren(el("div", { className: "sheet" },
-    el("div", { className: "top" }, el("b", {}, example ? "Example" : `Proposal ${t.number}`), el("span", {}, example ? "Made up, not on chain" : [p?.status ?? "No vote yet", votes].filter(Boolean).join(", "))),
+    el("div", { className: "top" }, el("b", {}, `Proposal ${t.number}`), el("span", {}, [p?.status ?? "No vote yet", votes].filter(Boolean).join(", "))),
     unknown ? el("p", { className: "warn" }, unknown === 1 ? "There is a step in here that we can’t read. Ask whoever made it, and don’t approve what you don’t understand." : `There are ${unknown} steps in here that we can’t read. Ask whoever made them, and don’t approve what you don’t understand.`) : null,
     m?.control ? el("p", { className: "warn" }, `One key can change this multisig without a vote: ${m.control}`) : null,
     lines.length ? el("ol", { className: "steps" }, ...lines.map(step)) : el("p", {}, "It does nothing at all."),
@@ -66,12 +66,8 @@ $("ask").onsubmit = async (e) => {
   try { await open(at); history.replaceState(null, "", `#${at}`) } catch (e) { console.warn(e); if (mine === turn) $("out").replaceChildren(el("div", { className: "sheet" }, el("p", { className: "warn", style: "margin:0" }, e.message))) }
   $("go").disabled = false; $("go").textContent = "Read it";
 };
-$("example").onclick = () => {
-  const num = (n, size) => Array.from({ length: size }, (_, i) => Number(BigInt(n) >> BigInt(8 * i) & 255n)), key = (n) => Array.from({ length: 32 }, (_, i) => (n * 37 + i * 73 + n * i * 11) & 255);
-  const data = Uint8Array.from([168, 250, 162, 100, 81, 14, 162, 207, ...key(1), ...key(2), ...num(42, 8), 255, 0, 254, ...num(0, 4), 1, 1, 1, ...num(4, 4), ...key(3), ...key(4), ...new Uint8Array(32), ...key(5), ...num(2, 4),
-    2, ...num(2, 4), 0, 1, ...num(12, 4), ...num(2, 4), ...num(5_000_000_000, 8), 3, ...num(2, 4), 0, 1, ...num(3, 4), 9, 4, 1, ...num(0, 4)]);
-  turn++; show({ t: read(data), data, example: true });
-};
+// Our own test on mainnet: a proposal to send 5 SOL out of an empty vault, and nobody has the keys for its second vote.
+$("example").onclick = () => { $("at").value = "AUVhWEzsYBqYNSY6V6yNKTjstvbwNXw78RG5t5nTdpjC"; $("ask").requestSubmit() };
 const say = (words, how) => { $("then").textContent = words; $("then").className = how };
 $("plain").onclick = () => say("Squads counts your vote. The thief is one step closer to your money.", "bad");
 $("checked").onclick = () => say("The transaction fails. There is no vote, and now you know.", "good");
