@@ -5,6 +5,7 @@ import { confetti } from "./confetti.js";
 import { candleChart } from "./candles.js";
 import { BRIEF, END, RAISE, START_SOL, START_TOKENS, board as boardOf, cap, cost, pays, place, read, sold, tokensFor } from "./curve.js";
 import { hueOf, rat } from "./rat.js";
+import * as picture from "./picture.js";
 import { quote, ratsOf, swap } from "./rat-pay.js";
 import { trades } from "./trades.js";
 
@@ -16,7 +17,8 @@ const collect = at => ({ program: PROGRAM, accounts: [W(PLATFORM), W(from58(at))
 const el = (tag, more = {}, ...inside) => { const { style, ...rest } = more, e = Object.assign(document.createElement(tag), rest); if (style) e.style.cssText = style; e.append(...inside.filter(x => x != null)); return e }, html = t => { const d = document.createElement("template"); d.innerHTML = t; return d.content.firstElementChild };
 const say = (e, words, bad, ...links) => { e.textContent = words; e.classList.toggle("bad", !!bad); for (const [label, href] of links) e.append(" ", el("a", { href, target: "_blank", rel: "noopener", textContent: label })) };
 const MARK = `<svg viewBox="0 -30 398 372" aria-hidden="true"><defs><linearGradient id="solana" x1=".9" y1="0" x2=".2" y2="1"><stop stop-color="#00ffa3"/><stop offset="1" stop-color="#dc1fff"/></linearGradient></defs><g fill="url(#solana)"><path d="M64.6 237.900c2.400-2.400 5.700-3.800 9.200-3.800h317.400c5.800 0 8.700 7 4.600 11.100l-62.700 62.700c-2.400 2.400-5.700 3.800-9.200 3.800H6.500c-5.800 0-8.700-7-4.600-11.100z"/><path d="M64.600 3.800C67.100 1.400 70.400 0 73.800 0h317.400c5.800 0 8.700 7 4.600 11.100l-62.700 62.700c-2.400 2.400-5.700 3.800-9.200 3.800H6.500c-5.800 0-8.700-7-4.600-11.100z"/><path d="M333.100 120.100c-2.400-2.400-5.700-3.800-9.200-3.800H6.500c-5.800 0-8.700 7-4.600 11.100l62.700 62.700c2.400 2.400 5.700 3.800 9.200 3.800h317.400c5.800 0 8.700-7 4.600-11.100z"/></g></svg>`;
-const plate = (bytes, more = "") => { const d = el("div", { className: `plate ${more}`.trim() }, html(rat(bytes, 100, true))); d.style.setProperty("--h", hueOf(bytes)); return d };
+const plate = (bytes, more = "") => { const d = el("div", { className: `plate ${more}`.trim() }, html(rat(bytes, 100, true))); d.style.setProperty("--h", hueOf(bytes)); return MAIN ? picture.over(d, bytes) : d };
+const small = (bytes, size) => { const s = el("span", { className: "small" }, html(rat(bytes, size))); s.style.cssText = `width:${size}px;height:${size}px`; return MAIN ? picture.over(s, bytes) : s };
 const many = tokens => { const n = Number(tokens) / 1e6; return n >= 1e6 ? `${(n / 1e6).toLocaleString("en-US", { maximumFractionDigits: 2 })}M` : n.toLocaleString("en-US", { maximumFractionDigits: n < 10 ? 3 : 0 }) };
 const words = (s, size) => [...text(s), ...new Array(size).fill(0)].slice(0, size), pad = n => number(n, 8), sign = n => `${n < 0 ? "−" : "+"}${Math.abs(n).toFixed(1)}%`;
 const ago = t => { const s = Math.max(0, Date.now() / 1000 - t); return s < 60 ? `${Math.max(1, Math.round(s))}s` : s < 3600 ? `${Math.round(s / 60)}m` : s < 86400 ? `${Math.round(s / 3600)}h` : `${Math.round(s / 86400)}d` };
@@ -62,7 +64,7 @@ async function look() {
   if (loaded) for (const c of next) { const was = coins.find(o => o.at === c.at); if (!was) toast(c, `${c.name} just launched`); else if (c.trades > was.trades) { const up = c.sol - was.sol, n = up < 0n ? -up : up; if (c.pool === was.pool) toast(c, `Someone ${up > 0n ? "bought" : "sold"} ${sol(n)} SOL of ${c.ticker}`); else toast(c, `${c.name} sold out. It’s a pool now`) } }
   coins = next; loaded = true; board();
 }
-function toast(c, words) { if (open?.at === c.at) return; const t = el("div", { className: "toast" }, html(rat(c.mint, 32)), words); $("toasts").append(t); while ($("toasts").children.length > 3) $("toasts").firstChild.remove(); setTimeout(() => { t.classList.add("bye"); setTimeout(() => t.remove(), 450) }, 4500) }
+function toast(c, words) { if (open?.at === c.at) return; const t = el("div", { className: "toast" }, small(c.mint, 32), words); $("toasts").append(t); while ($("toasts").children.length > 3) $("toasts").firstChild.remove(); setTimeout(() => { t.classList.add("bye"); setTimeout(() => t.remove(), 450) }, 4500) }
 const picks = (box, then) => { for (const b of box.children) b.onclick = () => { for (const o of box.children) o.setAttribute("aria-pressed", o === b); then(b) } };
 picks($("order"), b => { by = b.dataset.by; board() }); $("find").oninput = board;
 
@@ -139,7 +141,7 @@ function trader() {
     fine.textContent = trouble || (withRat() ? `Jupiter swaps your RAT for SOL${w?.rat ? `, at least ${sol(w.rat.least, 4)},` : ""} and the same transaction buys the coin. What’s left over stays in your wallet as SOL. RAT is optional, and rat-sdk’s maker earns fees when it trades.` : "1% goes to the coin’s maker and 1% to the launchpad. Both are in the price you see.");
   };
   function turn() {
-    const c = open, s = [html(MARK), "SOL"], r = [html(RAT_MARK), "RAT"], t = [html(rat(c.mint, 22)), c.ticker], ratty = withRat(); [...seg.children].forEach((b, i) => b.setAttribute("aria-pressed", (i ? "sell" : "buy") === side)); [...pays2.children].forEach(b => b.setAttribute("aria-pressed", b.textContent === coinPay)); pays2.hidden = !MAIN || side !== "buy";
+    const c = open, s = [html(MARK), "SOL"], r = [html(RAT_MARK), "RAT"], t = [small(c.mint, 22), c.ticker], ratty = withRat(); [...seg.children].forEach((b, i) => b.setAttribute("aria-pressed", (i ? "sell" : "buy") === side)); [...pays2.children].forEach(b => b.setAttribute("aria-pressed", b.textContent === coinPay)); pays2.hidden = !MAIN || side !== "buy";
     input.value = ""; whole = null; q = null; asking++; trouble = ""; pay.replaceChildren(...ratty ? r : side === "buy" ? s : t); get.replaceChildren(...side === "buy" ? t : s); const parts = [["25%", 4n], ["50%", 2n], ["All", 1n]];
     quick.replaceChildren(...(ratty ? parts : side === "buy" ? (MAIN ? [["0.1"], ["0.5"], ["1"], ["5"]] : [["0.001"], ["0.005"], ["0.01"]]) : parts).map(([label, part]) => el("button", { type: "button", textContent: label, onclick: () => { if (part) { const of = ratty ? rats : bag; input.value = (Number(of / part) / 1e6).toFixed(6).replace(/\.?0+$/, ""); whole = part === 1n && !ratty ? input.value : null } else input.value = label; ask(); tell() } }))); tell();
   }
@@ -195,25 +197,39 @@ function purseMenu() {
 }
 let leave = () => {};
 pill.onclick = () => { if (MAIN && !mine()) return key().catch(() => {}); menu.hidden = !menu.hidden; pill.setAttribute("aria-expanded", !menu.hidden) }; addEventListener("pointerdown", e => { if (!$("wallet").contains(e.target)) shut() }); addEventListener("keydown", e => { if (e.key === "Escape") shut() });
-const pillSays = () => { const none = MAIN && !mine(); $("pill-sol").textContent = none ? "Connect" : sol(purse.has, 3); $("pill").lastChild.textContent = none ? "" : " SOL" };
+const pillSays = () => { const none = MAIN && !mine(); $("pill-sol").textContent = none ? "Connect" : sol(purse.has, purse.has < 1e10 ? 3 : purse.has < 1e12 ? 1 : 0); $("pill").lastChild.textContent = none ? "" : " SOL" };
 addEventListener("purse", () => { pillSays(); purseMenu(); if (view) view.form.tell() });
 
 // ---- a new coin ----
-let id = 0, first = 100_000_000;
+let id = 0, first = 100_000_000, mineOwn = null, given = false;
+/** Shows the visitor's own picture in the form, or the rat again. */
+async function wear(file) {
+  const out = $("make-say"); say(out, ""); let got = null;
+  if (file) try { got = await picture.open(file) } catch (e) { return say(out, e.message, true) }
+  // A picture stays with its coin for good, so another picture needs another coin.
+  if (given) { given = false; await shuffle() }
+  if (mineOwn) URL.revokeObjectURL(mineOwn.url); mineOwn = got; $("worn")?.remove(); $("face").classList.toggle("own", !!got);
+  if (got) $("face").firstElementChild.after(el("img", { id: "worn", src: got.url, alt: "Your picture" }));
+  $("upload").lastChild.textContent = got ? "Change picture" : "Use my own picture"; $("shuffle").lastChild.textContent = got ? "Use a rat" : "Another rat"; $("file").value = "";
+}
+$("upload").onclick = () => $("file").click(); $("file").onchange = () => $("file").files[0] && wear($("file").files[0]);
+for (const t of ["dragover", "drop"]) $("make").addEventListener(t, e => { e.preventDefault(); if (t === "drop" && MAIN && e.dataTransfer.files[0]) wear(e.dataTransfer.files[0]) });
+$("make").addEventListener("paste", e => { const f = [...e.clipboardData.files].find(f => f.type.startsWith("image/")); if (f && MAIN) { e.preventDefault(); wear(f) } }); $("upload").hidden = !MAIN;
 async function shuffle() { id = crypto.getRandomValues(new Uint32Array(1))[0]; const k = await key(), mint = await own(PROGRAM, text("mint"), k.me, number(id, 4)), f = $("face"); f.style.setProperty("--h", hueOf(mint)); f.firstElementChild.replaceWith(html(rat(mint, 100, true))); f.classList.remove("new"); void f.offsetWidth; f.classList.add("new") }
-const start = async () => { if (MAIN && !mine()) try { await key() } catch { return } $("make").showModal(); $("cost").textContent = `Making it takes about ${sol(MAKING, 3)} ${MAIN ? "" : "test "}SOL, which Solana keeps for storing the coin.`; say($("make-say"), ""); shuffle(); $("name").focus() }; $("new").onclick = $("new2").onclick = start; $("shut").onclick = () => $("make").close(); $("shuffle").onclick = shuffle; $("make").onclick = e => { if (e.target === $("make")) $("make").close() };
+const start = async () => { if (MAIN && !mine()) try { await key() } catch { return } $("make").showModal(); $("cost").textContent = `Making it takes about ${sol(MAKING, 3)} ${MAIN ? "" : "test "}SOL, which Solana keeps for storing the coin.`; say($("make-say"), ""); shuffle(); $("name").focus() }; $("new").onclick = $("new2").onclick = start; $("shut").onclick = () => $("make").close(); $("shuffle").onclick = () => mineOwn ? wear(null) : shuffle(); $("make").onclick = e => { if (e.target === $("make")) $("make").close() };
 picks($("first"), b => { first = +b.dataset.n }); $("ticker").oninput = () => { $("ticker").value = $("ticker").value.toUpperCase().replace(/[^A-Z0-9]/g, "") };
 $("form").onsubmit = async e => {
   e.preventDefault(); const name = $("name").value.trim().replace(/\s+/g, " "), ticker = $("ticker").value, out = $("make-say"), go = $("form").querySelector(".go");
   if (!name) return $("name").focus(); if (!ticker) return $("ticker").focus(); if (!/^[A-Za-z0-9][A-Za-z0-9 ]{0,23}$/.test(name)) return say(out, WHY[16], true); if (!decent(name, ticker)) return say(out, "Pick another name. That one hurts people.", true);
-  go.disabled = $("shuffle").disabled = true; go.classList.add("work"); say(out, "");
+  go.disabled = $("shuffle").disabled = $("upload").disabled = true; go.classList.add("work"); say(out, "");
   try {
     const k = await key(), n = number(id, 4), m = await own(PROGRAM, text("mint"), k.me, n), b = await account(BOARD), many = b ? new DataView(b.data.buffer, b.data.byteOffset).getUint32(1, true) : 0, [c, v, at] = await Promise.all([place(PROGRAM, many), own(PROGRAM, text("vault"), m), wallet(k.me, m)]), tokens = first ? tokensFor({ sol: START_SOL, tokens: START_TOKENS, pool: false }, BigInt(first)) : 0n;
     await need(k, MAKING + (first ? first + RENT : 0) + 400_000, w => say(out, w)); say(out, "");
     const list = [{ program: PROGRAM, accounts: [W(k.me), W(m), W(c), W(v), W(from58(BOARD)), R(TOKEN), R(SYSTEM)], data: [0, ...n, ...words(name, 24), ...words(ticker, 8)] }];
     if (first) list.push({ program: ASSOCIATED, accounts: [W(k.me), W(at), R(k.me), R(m), R(SYSTEM), R(TOKEN)], data: [1] }, { program: PROGRAM, accounts: [W(k.me), W(c), R(m), W(v), W(at), R(TOKEN), R(SYSTEM)], data: [1, ...pad(tokens), ...pad(first)] }, collect(to58(c)));
-    await send(k, list, 220_000); confetti(go); $("form").reset(); $("make").close(); location.hash = `coin=${to58(m)}`; look().catch(() => {});
-  } catch (e) { say(out, why(e), true); console.warn(e) } finally { go.disabled = $("shuffle").disabled = false; go.classList.remove("work"); refill() }
+    const own1 = mineOwn; if (own1) list.push({ program: from58(picture.MEMO), accounts: [], data: [...text(`picture ${own1.sha}`)] });
+    await send(k, list, 260_000, [], own1 && (async signed => { given = true; await picture.give(m, signed, own1) })); given = false; confetti(go); $("form").reset(); if (own1) wear(null); $("make").close(); location.hash = `coin=${to58(m)}`; look().catch(() => {});
+  } catch (e) { say(out, why(e), true); console.warn(e) } finally { go.disabled = $("shuffle").disabled = $("upload").disabled = false; go.classList.remove("work"); refill() }
 };
 
 // ---- on mainnet, with the visitor's own wallet ----

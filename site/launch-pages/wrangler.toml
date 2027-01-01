@@ -1,0 +1,8 @@
+# launch.ratsdk.fun on Cloudflare Pages. The pictures that people give their coins are in the bucket.
+name = "ratsdk-launch"
+pages_build_output_dir = "../out-launch"
+compatibility_date = "2026-12-31"
+
+[[r2_buckets]]
+binding = "PICTURES"
+bucket_name = "ratsdk-launch-pictures"

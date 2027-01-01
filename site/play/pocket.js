@@ -61,8 +61,8 @@ export async function faucet(k) {
 }
 const size = n => n < 128 ? [n] : [n & 127 | 128, n >> 7], W = a => ({ key: a, write: true }), R = a => ({ key: a });
 export { W, R };
-/** Signs and sends instructions, `{ program, accounts: [W(key), R(key)], data }`. This wallet is the only signer. `tables` are lookup tables, `{ key, has }`. */
-export async function send(k, list, units = 60_000, tables = []) {
+/** Signs and sends instructions, `{ program, accounts: [W(key), R(key)], data }`. This wallet is the only signer. `tables` are lookup tables, `{ key, has }`. `signed` gets the signed transaction before it goes out, and can still stop it. */
+export async function send(k, list, units = 60_000, tables = [], signed = null) {
   const { value } = await rpc("getLatestBlockhash", { commitment: "confirmed" }), names = new Map(), add = (a, write) => { const n = to58(a); names.set(n, { a, write: write || names.get(n)?.write }) };
   list = [{ program: BUDGET, accounts: [], data: [2, ...number(units, 4)] }, ...net.main ? [{ program: BUDGET, accounts: [], data: [3, ...number(50_000, 8)] }] : [], ...list];
   for (const { program, accounts } of list) { for (const { key, write } of accounts) add(key, write); add(program) }
@@ -77,8 +77,12 @@ export async function send(k, list, units = 60_000, tables = []) {
     ...tables.length ? [tables.length, ...tables.flatMap(t => [...t.key, t.write.length, ...t.write.map(n => t.has.get(n)), t.read.length, ...t.read.map(n => t.has.get(n))])] : []]);
   if (m.length > 1167) throw Error("That swap is too long for one transaction. Try another amount.");
   let done;
-  if (k.sign) { done = await k.sign(Uint8Array.from([1, ...new Uint8Array(64), ...m])); if (done.signature) return landed(to58(done.signature), null, value.lastValidBlockHeight); done = done.bytes }
+  if (k.sign) { done = await k.sign(Uint8Array.from([1, ...new Uint8Array(64), ...m])); if (done.signature) {
+    // This wallet sent it by itself, so it's only here once it's on Solana.
+    const id = await landed(to58(done.signature), null, value.lastValidBlockHeight); if (signed) await signed(from64((await rpc("getTransaction", id, { encoding: "base64", commitment: "confirmed", maxSupportedTransactionVersion: 0 })).transaction[0])); return id;
+  } done = done.bytes }
   else done = Uint8Array.from([1, ...new Uint8Array(await crypto.subtle.sign("Ed25519", k.secret, m)), ...m]);
+  if (signed) await signed(done);
   const whole = to64(done), id = to58(done.slice(1, 65));
   try { await rpc("sendTransaction", whole, { encoding: "base64", preflightCommitment: "confirmed" }) } catch (e) { if (e.code === -32002) throw e }
   return landed(id, whole, value.lastValidBlockHeight);

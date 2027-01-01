@@ -292,8 +292,8 @@ shutil.copy(here.parent / "assets" / "logo.svg", own / "logo.svg")
 for file in [own / "index.html", *own.glob("*.js")]:  # these moved up a folder
     file.write_text(re.sub(r"""(["'(])\.\./(play|run|theme\.js|logo\.svg)""", r"\1./\2", file.read_text()))
 # Wallets ask this small worker for the name and the rat of a coin. Everything else is a file.
-(own / "_worker.js").write_text((here / "launch" / "rat.js").read_text().replace("export ", "") + (here / "launch-names.js").read_text())
-(own / "_routes.json").write_text('{"version":1,"include":["/c/*","/r/*"],"exclude":[]}')
+(own / "_worker.js").write_text((here / "run" / "chain.js").read_text().replace("export ", "") + (here / "launch" / "rat.js").read_text().replace("export ", "") + (here / "launch-names.js").read_text())
+(own / "_routes.json").write_text('{"version":1,"include":["/c/*","/r/*","/i/*"],"exclude":[]}')
 shutil.rmtree(own / "lib")
 (out / "launch").mkdir()
 (out / "launch" / "index.html").write_text('<!doctype html><meta charset="utf-8"><title>Launch</title><link rel="canonical" href="https://launch.ratsdk.fun/"><script>location.replace("https://launch.ratsdk.fun/" + location.hash)</script><meta http-equiv="refresh" content="1;url=https://launch.ratsdk.fun/"><a href="https://launch.ratsdk.fun/">launch.ratsdk.fun</a>')

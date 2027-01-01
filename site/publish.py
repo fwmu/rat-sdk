@@ -37,4 +37,4 @@ assert not subprocess.run(["git", "diff", "--name-only", commit, "--", "piggy"],
 print("numbers from", commit[:7])
 branch = "main" if "--live" in sys.argv else "test"
 for folder, project in {"out": "ratsdk", "out-launch": "ratsdk-launch"}.items():
-    subprocess.run(["wrangler", "pages", "deploy", str(here / folder), "--project-name", project, "--branch", branch, "--commit-dirty=true"], check=True, env=os.environ | {"CLOUDFLARE_ACCOUNT_ID": ACCOUNT})
+    subprocess.run(["wrangler", "pages", "deploy", str(here / folder), "--project-name", project, "--branch", branch, "--commit-dirty=true"], check=True, cwd=here / "launch-pages" if project == "ratsdk-launch" else None, env=os.environ | {"CLOUDFLARE_ACCOUNT_ID": ACCOUNT})
