@@ -84,12 +84,13 @@ decreasing_by
 
 def entrypoint (input : Ptr) : SolanaM Unit := do
   let n ← rawLoadU64 input
-  SolanaM.require (n == 2) Err.notEnoughAccountKeys
-  let p := input + 8
-  AccountView.requireNonDup p
+  SolanaM.require (n ≥ 2) Err.notEnoughAccountKeys
+  SolanaM.require (n ≤ 2) Err.notEnoughAccountKeys
+  let p := Input.firstAccount input
   let c ← AccountView.nextCursor p
-  AccountView.requireNonDup c
   let data ← AccountView.nextCursor c
+  AccountView.requireNonDup p
+  AccountView.requireNonDup c
   let len ← rawLoadU64 data
   check p c (data + 8) len
 
