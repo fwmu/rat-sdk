@@ -40,19 +40,20 @@ theorem one_le {n : UInt64} (h : ¬ n = 0) : (1 : UInt64) ≤ n := by
   have : n.toNat ≠ 0 := fun z => h (UInt64.toNat_inj.mp z)
   exact UInt64.le_iff_toNat_le.mpr (by show 1 ≤ n.toNat; omega)
 
-/-- Whether the `n` bytes at `a` and at `b` are the same. Eight at a time, and the last few one by one. -/
+/-- Whether the `n` bytes at `a` and at `b` are the same. From the end, eight at a time, and the last few one by one.
+(From the end, because `--certify` gives up on a loop that moves a pointer through an account: its range grows by eight a turn.) -/
 def same (a b n : UInt64) : SolanaM Bool :=
   if zero : n = 0 then pure true
   else if eight : 8 ≤ n then do
-    let x ← rawLoadU64 a
-    let y ← rawLoadU64 b
+    let x ← rawLoadU64 (a + (n - 8))
+    let y ← rawLoadU64 (b + (n - 8))
     if x != y then return false
-    same (a + 8) (b + 8) (n - 8)
+    same a b (n - 8)
   else do
-    let x ← rawLoadU8 a
-    let y ← rawLoadU8 b
+    let x ← rawLoadU8 (a + (n - 1))
+    let y ← rawLoadU8 (b + (n - 1))
     if x != y then return false
-    same (a + 1) (b + 1) (n - 1)
+    same a b (n - 1)
 termination_by n.toNat
 decreasing_by
   · exact less (by decide) eight
@@ -78,7 +79,7 @@ decreasing_by
   let cNumber ← rawLoadU64 (c + 160)
   SolanaM.require (pNumber == cNumber) otherProposal
   SolanaM.require (cLen == len) notWhatYouSaw
-  let seen ← same (c + 88) shown len
+  let seen ← same (c + 88) shown cLen
   SolanaM.require seen notWhatYouSaw
 
 def entrypoint (input : Ptr) : SolanaM Unit := do
