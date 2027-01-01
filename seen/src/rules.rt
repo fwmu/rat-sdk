@@ -1,0 +1,20 @@
+//! When a vote may go through. Rattle proves each `ensures` below, for every possible input.
+
+pub const NOT_SQUADS: u64 = 10;
+pub const NOT_A_PROPOSAL: u64 = 11;
+pub const OTHER_PROPOSAL: u64 = 12;
+pub const NOT_WHAT_YOU_SAW: u64 = 13;
+
+/// The vote may only go through when all four are true.
+#[inline(always)]
+#[total]
+pub fn may_vote(squads: bool, kinds: bool, belongs: bool, seen: bool) -> Result<(), u64>
+    ensures all_of_them { result ≡ Ok () → (squads ≡ true) × (kinds ≡ true) × (belongs ≡ true) × (seen ≡ true) }
+    ensures nothing_else { (squads ≡ true) × (kinds ≡ true) × (belongs ≡ true) × (seen ≡ true) → result ≡ Ok () }
+{
+    if !squads { return Err(NOT_SQUADS); }
+    if !kinds { return Err(NOT_A_PROPOSAL); }
+    if !belongs { return Err(OTHER_PROPOSAL); }
+    if !seen { return Err(NOT_WHAT_YOU_SAW); }
+    Ok(())
+}

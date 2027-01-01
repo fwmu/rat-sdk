@@ -1,0 +1,53 @@
+//! Makes a multisig vote count only for what its signer saw.
+//!
+//! An approval in Squads names a proposal by its address, and says nothing about what the proposal does.
+//! So a computer that was broken into can show one thing and have another one approved, even on a hardware wallet.
+//! Put this instruction before the approval, in the same transaction. It carries the hash of what the signer's screen showed.
+//! If the proposal on chain is anything else, the whole transaction fails, and so there is no vote.
+//!
+//! It holds no money, keeps no accounts and has nothing to set up.
+#![dialect(Rust)]
+#![targets("x86_64-linux")]
+mod rules;
+
+use rat_sdk::{address, hash::sha256, instructions, refuse, same, Address, Args, Input};
+use rules::*;
+
+/// Version 4 of Squads.
+const SQUADS: Address = address("SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf");
+/// The first eight bytes of Squads' accounts say what they hold.
+const PROPOSAL: u64 = u64::from_le_bytes([26, 94, 189, 187, 116, 136, 53, 33]);
+const TRANSFERS: u64 = u64::from_le_bytes([168, 250, 162, 100, 81, 14, 162, 207]);
+const SETTINGS: u64 = u64::from_le_bytes([94, 8, 4, 35, 113, 139, 139, 112]);
+
+instructions! {
+    0 => check,
+}
+
+#[inline(always)]
+fn number(data: &[u8], at: usize) -> Result<u64, u64> {
+    let bytes = data.get(at..at + 8).ok_or(refuse(NOT_A_PROPOSAL))?;
+    Ok(u64::from_le_bytes(bytes.try_into().map_err(|_| refuse(NOT_A_PROPOSAL))?))
+}
+#[inline(always)]
+fn key(data: &[u8], at: usize) -> Result<&Address, u64> {
+    data.get(at..at + 32).ok_or(refuse(NOT_A_PROPOSAL))?.try_into().map_err(|_| refuse(NOT_A_PROPOSAL))
+}
+
+/// accounts: [proposal, what it does]
+/// data: [hash: 32 bytes]
+fn check(input: Input<2>) -> Result<(), u64> {
+    let [proposal, content] = input.accounts;
+    let mut args = Args::new(input.data);
+    let hash = args.bytes::<32>()?;
+    args.end()?;
+    let (p, c) = (proposal.data(), content.data());
+    // Both say which multisig they are for, and their number in it. Squads makes one of each for a number.
+    let kind = number(c, 0)?;
+    may_vote(
+        same(proposal.owner(), &SQUADS) && same(content.owner(), &SQUADS),
+        number(p, 0)? == PROPOSAL && (kind == TRANSFERS || kind == SETTINGS),
+        same(key(p, 8)?, key(c, 8)?) && number(p, 40)? == number(c, 72)?,
+        same(&sha256(&[c]), hash),
+    ).map_err(refuse)
+}
