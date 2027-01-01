@@ -1,0 +1,35 @@
+name: seen
+on:
+  push:
+    paths: ['seen/**', '.github/workflows/seen.yml']
+permissions:
+  contents: read
+jobs:
+  lean:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    defaults: { run: { working-directory: seen/lean, shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: leanprover/lean-action@v1
+        with: { lake-package-directory: seen/lean, auto-config: false, build: false, use-github-cache: false }
+      - uses: actions/cache/restore@v4
+        with: { path: seen/lean/.lake, key: "seen-lean-${{ github.sha }}", restore-keys: seen-lean- }
+      - name: The program
+        run: |
+          lake build Seen lean-svm/lean-svm > /tmp/log 2>&1 || { grep -A12 'error' /tmp/log | head -c 5000 | sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g;s/^/::error::/'; echo; exit 1; }
+          lake exe lean-svm build Seen Seen.entrypoint -o seen.so --certify > /tmp/log 2>&1 || { tail -c 4000 /tmp/log | sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g;s/^/::error::/'; echo; exit 1; }
+          echo "::notice::$(tail -5 /tmp/log | tr '\n' ' ') $(wc -c < seen.so) bytes, sha256 $(sha256sum < seen.so)"
+      - uses: actions/upload-artifact@v4
+        with: { name: seen, path: seen/lean/seen.so }
+      - name: Its promise
+        if: always()
+        run: lake build SeenProof > /tmp/log 2>&1 && ! grep -q sorry /tmp/log || { awk '/error|sorry/{n=14} n-->0' /tmp/log | head -c 7000 | sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g;s/^/::error::/'; echo; exit 1; }
+      - name: The certificate for its bytes
+        if: always()
+        run: |
+          lake exe lean-svm certify Seen Seen.entrypoint --so seen.so --kernel-proof --jobs 1 > /tmp/log 2>&1 || { tail -c 4000 /tmp/log | sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g;s/^/::error::/'; echo; exit 1; }
+          echo "::notice::$(grep PASS /tmp/log)"
+      - if: always()
+        uses: actions/cache/save@v4
+        with: { path: seen/lean/.lake, key: "seen-lean-${{ github.sha }}-${{ github.run_attempt }}" }
