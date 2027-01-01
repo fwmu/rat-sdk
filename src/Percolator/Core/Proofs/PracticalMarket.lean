@@ -49,7 +49,7 @@ theorem smallest_value {t : Impl.TradeStep.Terms} {feeBps n : UInt64} {s : Side}
   rw [UInt64.lt_iff_toNat_lt] at more
   simp only [smallestPiece, contractsFor, Scalar.eval_ok_bind, Scalar.eval_ok_pure] at h
   obtain ⟨value, h1, priced, h2, helps, -, h⟩ := h
-  rw [if_neg (by rw [UInt64.le_iff_toNat_le]; omega)] at h
+  rw [ite_eq_right (by rw [UInt64.le_iff_toNat_le]; omega)] at h
   have e : n.toNat = max 1 (max priced.toNat helps.toNat) := by
     rw [← h, greatest_toNat, greatest_toNat]
     rfl
@@ -126,7 +126,6 @@ theorem takeoverPaysKeeper : TakeoverPaysKeeper := fun r keeperFee happened => b
     have some := (Proofs.TakeoverDone.short_lock (Proofs.TakeoverCalls.does r happened).done happened.2).1
     exact some ((Proofs.TakeoverDone.tidy happened.2 (Proofs.TakeoverCalls.does r happened).done.records.1 _).empty.mpr (UInt64.toNat_inj.mp zero))
   have paid := (Proofs.TakeoverCalls.theFee r happened).2
-  dsimp only at paid
   rw [paid]
   exact Nat.add_le_add_left (Nat.le_min.mpr ⟨fee, (Nat.le_div_iff_mul_le units).mpr lock⟩) _
 

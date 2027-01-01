@@ -28,4 +28,4 @@ jobs:
           cp -R src/. /tmp/p/; cd /tmp/p
           [ -f Percolator/Core/Proofs/PracticalMarket.lean ] || { echo "dependencies only" | say notice; exit 0; }
           lake build Percolator.Core.Proofs.PracticalMarket > /tmp/log 2>&1; code=$?
-          grep -v '^✔\|Replayed' /tmp/log | tail -c 3400 | say $([ $code = 0 ] && echo notice || echo error); exit $code
+          grep -v '^✔\|Replayed\|Audit PASSED' /tmp/log | tail -c 3400 | say $([ $code = 0 ] && echo notice || echo error); exit $code
