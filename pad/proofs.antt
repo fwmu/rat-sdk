@@ -2,3 +2,13 @@ from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
 
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+from Prim.Native.Nat use ℕ, ◌*◌, ◌/◌, ◌<◌, ◌≤◌, ◌^◌
+from native.Nat use div-le_of_le-mul, mul-le-mul_left, mul-le-mul_right
+
+-- A product of two numbers of 50 bits, over a million million, fits in 61 bits.
+pub fits : (a b d : ℕ) → a < 2 ^ 50 → b < 2 ^ 50 → 1000000000000 ≤ d → a * b / d < 2 ^ 61
+fits a b d a_fits b_fits d_fits =
+    let one : a * b ≤ a * 2 ^ 50 = mul-le-mul_left a (omega only b_fits) in
+    let most : a * b / d ≤ 2305843009213693951 = div-le_of_le-mul d (omega only (one, a_fits, d_fits)) in
+    omega only most

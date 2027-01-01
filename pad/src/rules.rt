@@ -37,7 +37,7 @@ pub struct Trade {
 #[inline(always)]
 #[total]
 pub fn mul_div(a: u64, b: u64, d: u64) -> u64
-    requires { (a < 2 ^ 50) × (b < 2 ^ 50) × (10 ^ 12 ≤ d) }
+    requires { (a < 2 ^ 50) × (b < 2 ^ 50) × (1000000000000 ≤ d) }
     ensures exact { result ≡ a * b / d }
     ensures small { result < 2 ^ 61 }
 {
