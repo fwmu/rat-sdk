@@ -379,6 +379,12 @@ shutil.copy(here / "gameboy-page.js", out / "gameboy" / "page.js")
 for f in ("gb.js", "signer.gb", "signer.json", "card.png"):
     shutil.copy(here / "gameboy" / f, out / "gameboy" / f)
 
+# Seen: what a multisig proposal really does.
+(out / "seen").mkdir()
+(out / "seen" / "index.html").write_text((here / "seen.html").read_text().replace("{{STYLE}}", style))
+for f in ("page.js", "read.js"):
+    shutil.copy(here / "seen" / f, out / "seen" / f)
+
 # The bounty. The page names one file by its size, so it has to be the one that's deployed.
 (out / "bounty").mkdir()
 (out / "bounty" / "index.html").write_text((here / "bounty.html").read_text().replace("{{STYLE}}", style))
