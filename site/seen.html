@@ -74,14 +74,14 @@ footer { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-top: 90px; paddin
 <h2>Proven, down to the bytes</h2>
 <p class="lead">Seen is written in Lean, and Lean checked both proofs.</p>
 <div class="how"><div><h3>The program</h3><p>If it lets a vote through, the proposal on chain is, byte for byte, the one in your transaction. Whatever anyone sends it.</p></div><div><h3>The compiled file</h3><p>Its 2,528 bytes do what the program does. If the program says no, the file never says yes.</p></div><div><h3>Taken on trust</h3><p>Lean itself, and lean-svm’s model of how Solana runs a program. And your device has to show you what it signs.</p></div></div>
-<p class="note after"><a href="https://github.com/fwmu/rat-sdk/blob/main/seen/lean/SeenProof.lean">Read the proof</a>. Compiled with <a href="https://github.com/aeyakovenko/lean-svm">lean-svm</a>. The same file <a href="https://explorer.solana.com/address/A6zkTwVGEXBqKLJujrPyKfkMkrjnuNSTEPzuQxAJwBqv?cluster=devnet">is on devnet</a>.</p>
+<p class="note after"><a href="https://github.com/fwmu/rat-sdk/blob/main/seen/lean/SeenProof.lean">Read the proof</a>. Compiled with <a href="https://github.com/aeyakovenko/lean-svm">lean-svm</a>. The same file <a href="https://explorer.solana.com/address/A6zkTwVGEXBqKLJujrPyKfkMkrjnuNSTEPzuQxAJwBqv">is on mainnet</a>.</p>
 
 <h2>Try to break it</h2>
 <p class="lead">Get a vote past Seen on devnet with one byte that differs from the proposal on chain. <a href="https://github.com/fwmu/rat-sdk/blob/main/seen/devnet.js">This script</a> sets up a multisig and a first try.</p>
 <p class="note after">Did it work? <a href="https://github.com/fwmu/rat-sdk/issues/new">Open an issue</a> with the transaction. We’ll fix it and credit you. There is no prize for this one.</p>
 
 <h2>What it doesn’t do</h2>
-<ul class="plain"><li>The reader above is free to use today. Seen itself isn’t part of Squads’ app. It’s a test, and nobody has audited it.</li><li>It only helps if the device that signs also reads the proposal by itself. A hacked computer can’t check itself.</li><li>It can’t tell a good proposal from a bad one. It makes sure that you vote for the one you read.</li><li>It reads version 4 of Squads, and no batches yet.</li></ul>
+<ul class="plain"><li>The reader above is free to use today. Seen itself isn’t part of Squads’ app. It’s an experiment, we can still change it, and nobody has audited it.</li><li>It only helps if the device that signs also reads the proposal by itself. A hacked computer can’t check itself.</li><li>It can’t tell a good proposal from a bad one. It makes sure that you vote for the one you read.</li><li>It reads version 4 of Squads, and no batches yet.</li></ul>
 <footer><span>Not made by Squads. Experimental, not audited.</span><a href="https://github.com/fwmu/rat-sdk/tree/main/seen">The code</a><a href="https://x.com/ratsdk">X</a></footer>
 </main>
 <script src="../theme.js"></script>

@@ -18,7 +18,7 @@ a single byte, the whole transaction fails, and there is no vote. It holds no mo
 2. **The compiled file does what the program does.** That is the certificate that `lean-svm certify --kernel-proof` writes about the exact bytes of the file, 2,528 of them, with
    SHA-256 `34c553e70372a640e54de089e2ca8d2f24c09abff55e3cdab10e6385cd5f4d1a`. If the program refuses, the file never succeeds.
 
-That file is on devnet, at `A6zkTwVGEXBqKLJujrPyKfkMkrjnuNSTEPzuQxAJwBqv`. To compare: `solana program dump -u d A6zkTwVGEXBqKLJujrPyKfkMkrjnuNSTEPzuQxAJwBqv seen.so && shasum -a 256 seen.so`.
+That file is on mainnet and on devnet, at `A6zkTwVGEXBqKLJujrPyKfkMkrjnuNSTEPzuQxAJwBqv`. To compare: `solana program dump -u m A6zkTwVGEXBqKLJujrPyKfkMkrjnuNSTEPzuQxAJwBqv seen.so && shasum -a 256 seen.so`.
 
 You still have to trust Lean, lean-svm's model of Solana's virtual machine and of how the runtime passes accounts, and that Squads v4 keeps its proposals the way we read them.
 
@@ -29,6 +29,7 @@ You still have to trust Lean, lean-svm's model of Solana's virtual machine and o
 - The device that signs has to read the proposal by itself, and show it. This program can't check that part. Our
   [Game Boy signer](https://github.com/fwmu/gameboy-signer) does it for proposals that send SOL.
 - An account that comes from a lookup table is in the proposal as a number. The screen has to say so.
+- We can still upgrade it, on both. Compare the hash before you rely on it.
 - Nobody has audited it. It's an experiment, and it isn't part of Squads' app.
 
 ## Two versions
