@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { createHash } from "node:crypto";
 import { AccountRole, appendTransactionMessageInstruction, createTransactionMessage, generateKeyPairSigner, getAddressEncoder, getProgramDerivedAddress, lamports, pipe, setTransactionMessageFeePayerSigner, signTransactionMessageWithSigners } from "@solana/kit";
 import { FailedTransactionMetadata, LiteSVM } from "litesvm";
 
@@ -11,15 +12,14 @@ svm.addProgramFromFile(program.address, process.env.SO || "target/deploy/fees.so
 svm.airdrop(payer.address, lamports(1_000_000_000_000n));
 const signs = (who) => ({ address: who.address, role: AccountRole.WRITABLE_SIGNER, signer: who }), plain = (who) => ({ address: who.address ?? who, role: AccountRole.WRITABLE }), reads = (who) => ({ address: who.address ?? who, role: AccountRole.READONLY });
 const setTime = (t) => { const c = svm.getClock(); c.unixTimestamp = t; svm.setClock(c); }, encode = (a) => getAddressEncoder().encode(a);
-let used = 0;
+let units = 0;
 async function call(tag, accounts, ...numbers) {
-  const data = new Uint8Array(1 + 8 * numbers.length); data[0] = tag;
-  numbers.forEach((n, i) => new DataView(data.buffer).setBigUint64(1 + 8 * i, n, true));
+  const data = Uint8Array.from([tag, ...numbers.flatMap((n) => [...(typeof n === "bigint" ? u64(n) : n)])]);
   svm.expireBlockhash();
   const m = pipe(createTransactionMessage({ version: 0 }), (m) => setTransactionMessageFeePayerSigner(payer, m), (m) => svm.setTransactionMessageLifetimeUsingLatestBlockhash(m), (m) => appendTransactionMessageInstruction({ programAddress: program.address, accounts, data }, m));
   const r = svm.sendTransaction(await signTransactionMessageWithSigners(m));
   if (r instanceof FailedTransactionMetadata) { const e = r.err(); try { return e.err().code ?? String(e); } catch { return String(e); } }
-  used = Number(r.computeUnitsConsumed()); return "ok";
+  units = Number(r.computeUnitsConsumed()); return "ok";
 }
 const put = (address, data, owner) => svm.setAccount({ address, data, executable: false, lamports: lamports(5_000_000n), programAddress: owner, space: BigInt(data.length) });
 /** A mint. `extension` is a Token-2022 one, as its number and how long it is. */
@@ -34,9 +34,10 @@ const pda = async (...seeds) => (await getProgramDerivedAddress({ programAddress
 const u64 = (n) => { const b = new Uint8Array(8); new DataView(b.buffer).setBigUint64(0, n, true); return b; };
 let now = T; const go = (s) => { now += BigInt(s); setTime(now); };
 const setCoins = (w, n, owner = w.who.address, mint = w.pot.mint) => { const d = new Uint8Array(165); d.set(encode(mint)); d.set(encode(owner), 32); new DataView(d.buffer).setBigUint64(64, n, true); d[108] = 1; put(w.coins, d, TOK); w.has = n; };
+const PROGRAMS = (await Promise.all([key(), key(), key()])).map((k) => k.address), LIST = Uint8Array.from([...PROGRAMS.flatMap((a) => [...encode(a)]), ...new Uint8Array(32)]);
 async function pot(cap = CAP) {
-  const mint = await coin(TOK), at = await pda("pot", encode(mint), u64(cap)); setTime(now);
-  assert.equal(await call(0, [signs(payer), plain(at), reads(mint), reads(TOK), reads(SYSTEM)], cap), "ok"); return { mint, at, empty: bal(at) };
+  const mint = await coin(TOK), at = await pda("pot", encode(mint), createHash("sha256").update(u64(cap)).update(LIST).digest()); setTime(now);
+  assert.equal(await call(0, [signs(payer), plain(at), reads(mint), reads(TOK), reads(SYSTEM)], cap, LIST), "ok"); return { mint, at, empty: bal(at) };
 }
 async function person(pot, n, sol = 1_000_000_000n) {
   const who = await key(), w = { who, pot, coins: (await key()).address }; svm.airdrop(who.address, lamports(sol)); setCoins(w, n); w.at = await pda("holder", encode(pot.at), encode(w.coins)); return w;
@@ -77,6 +78,19 @@ test("nobody can pass off something else", async () => {
   for (const x of [{ to: b.who }, { coins: b.coins }, { pot: other.at }]) assert.equal(await look(a, x), WRONG_ACCOUNT); assert.notEqual(await look(a, { at: p.at }), "ok"); assert.notEqual(await look(a, { at: a.coins }), "ok");
   setCoins(a, 1000n * M, b.who.address); assert.equal(await got(a), 0n, "an account that changed hands");
 });
+const used = (w, proof, x = {}) => call(4, [reads(x.pot ?? w.pot.at), plain(w.at), reads(proof)]), back = (w, as) => call(5, [as ?? signs(w.who), plain(w.at)]);
+const record = async (program, who, kind = 1, size = 80) => { const at = (await key()).address, d = new Uint8Array(size); d[0] = kind; if (size > 32) d.set(encode(who), 1); put(at, d, program); return at; };
+test("using our programs and coming back count, once each, and only with an account that says so", async () => {
+  const p = await pot(), [a, b] = [await person(p, 1000n * M), await person(p, 1000n * M)]; await join(a); await join(b); const me = a.who.address, stranger = (await key()).address;
+  for (const bad of [await record(stranger, me), await record(PROGRAMS[0], b.who.address), await record(PROGRAMS[0], me, 0), await record(PROGRAMS[0], me, 1, 32), await record(SYSTEM, me), a.coins]) assert.equal(await used(a, bad), WRONG_ACCOUNT);
+  const mine = await record(PROGRAMS[0], me); assert.equal(await used(a, mine, { pot: (await pot()).at }), WRONG_ACCOUNT);
+  for (let i = 0; i < 3; i++) assert.equal(await used(a, mine), "ok"); assert.equal(await used(a, await record(PROGRAMS[2], me)), "ok"); // 120
+  assert.equal(await back(a, reads(a.who)), NOT_SIGNED); assert.equal(await back(a, signs(b.who)), WRONG_ACCOUNT);
+  for (let i = 0; i < 5; i++) { for (let j = 0; j < 3; j++) assert.equal(await back(a), "ok"); go(24n * HOUR); } // 125
+  await look(a); await look(b); fee(p, 225n * SOL / 100n); near(await got(a), 125n * SOL / 100n, "125 of 225"); near(await got(b), SOL, "100 of 225");
+  for (let i = 0; i < 40; i++) { await back(a); go(24n * HOUR); } await look(a); await look(b); await look(a); await look(b);
+  fee(p, 25n * SOL / 10n); near(await got(a), 15n * SOL / 10n, "no more than 30 days: 150 of 250"); near(await got(b), SOL, "100 of 250");
+});
 test("a wallet with no SOL waits until it can exist, and leaving takes everything", async () => {
   const p = await pot(), a = await person(p, 1000n * M, 3_000_000n); await join(a); go(5n * HOUR); await look(a);
   svm.setAccount({ address: a.who.address, data: new Uint8Array(), executable: false, lamports: lamports(0n), programAddress: SYSTEM, space: 0n });
@@ -89,8 +103,8 @@ test("3,000 random moves: the pot always has what it owes, and pays out what cam
   const inside = new Set(), num = (at, o) => { const d = svm.getAccount(at).data; return new DataView(d.buffer, d.byteOffset).getBigUint64(o, true); };
   for (let i = 0; i < 3000; i++) { const w = all[r(6)], k = r(10); go(r(200_000));
     if (k < 2) { const n = BigInt(1 + r(50_000_000)); fee(p, n); came += n; } else if (k < 4) setCoins(w, r(5) ? BigInt(r(1000)) * M + BigInt(r(999_999)) : 0n);
-    else if (!inside.has(w)) { assert.equal(await join(w), "ok"); inside.add(w); } else if (k === 9 && !r(4)) { const rent = bal(w.at); paid += await got(w, leave) - rent; inside.delete(w); } else paid += await got(w);
-    const owes = num(p.at, 1 + 32 + 16), shares = num(p.at, 1 + 32 + 8); assert.ok(bal(p.at) - p.empty >= owes, "owes more than it has"); assert.equal(bal(p.at) - p.empty, came - paid, "lost count");
+    else if (!inside.has(w)) { assert.equal(await join(w), "ok"); inside.add(w); } else if (k === 9 && !r(4)) { const rent = bal(w.at); paid += await got(w, leave) - rent; inside.delete(w); } else { if (k === 5) await back(w); else if (k === 6) assert.equal(await used(w, await record(PROGRAMS[r(3)], w.who.address)), "ok"); paid += await got(w); }
+    const owes = num(p.at, 1 + 32 + 8 + 128 + 8), shares = num(p.at, 1 + 32 + 8 + 128); assert.ok(bal(p.at) - p.empty >= owes, "owes more than it has"); assert.equal(bal(p.at) - p.empty, came - paid, "lost count");
     assert.equal([...inside].reduce((n, x) => n + num(x.at, 1 + 96 + 16), 0n), shares, "shares don't add up"); }
-  for (const w of inside) { const rent = bal(w.at); paid += await got(w, leave) - rent; } assert.ok(paid <= came && paid > came * 9n / 10n); assert.equal(num(p.at, 1 + 32 + 8), 0n); console.log(`came in ${came}, paid ${paid}; look costs ${used} units`);
+  for (const w of inside) { const rent = bal(w.at); paid += await got(w, leave) - rent; } assert.ok(paid <= came && paid > came * 9n / 10n); assert.equal(num(p.at, 1 + 32 + 8 + 128), 0n); console.log(`came in ${came}, paid ${paid}; look costs ${units} units`);
 });

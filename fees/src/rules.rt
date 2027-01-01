@@ -6,12 +6,22 @@ pub const FULL: u64 = 1_440;
 /// The pot's counter goes up by this for each lamport per share, so that small parts aren't lost.
 pub const FINE: u128 = 1_000_000_000_000;
 
-/// How much a wallet counts: its whole coins, up to `cap`, times the hours that it has held them. It starts at nothing.
+/// The most days that count for coming back.
+pub const DAYS: u64 = 30;
+
+/// 100, and 10 more for each program used and 1 more for each day that the wallet came back.
 #[inline(always)]
-pub fn share(coins: u64, cap: u64, seconds: u64) -> u64 {
+pub fn boost(used: u8, days: u64) -> u64 {
+    let programs = (used & 1) + (used >> 1 & 1) + (used >> 2 & 1) + (used >> 3 & 1);
+    100 + 10 * programs as u64 + if days > DAYS { DAYS } else { days }
+}
+
+/// How much a wallet counts: its whole coins, up to `cap`, times the hours that it has held them, times `boost`. It starts at nothing.
+#[inline(always)]
+pub fn share(coins: u64, cap: u64, seconds: u64, boost: u64) -> u64 {
     let hours = if seconds / 3_600 > FULL { FULL } else { seconds / 3_600 };
     let coins = if coins > cap { cap } else { coins };
-    coins / 1_000_000 * hours
+    coins / 1_000_000 * hours * boost
 }
 
 /// Since when a wallet counts as holding. Whoever sends or sells anything starts again,
