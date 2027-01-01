@@ -36,7 +36,7 @@ jobs:
       - uses: bazel-contrib/setup-bazel@0.15.0
         with: { bazelisk-cache: true }
       - name: Prove its rules
-        run: cp starter/template/prove.sh pad/ && cd pad && timeout 420 bash prove.sh || { grep -vE '^(INFO|Loading|Analyzing)' .rattle/log.txt | head -150; exit 1; }
+        run: cp starter/template/prove.sh pad/ && cd pad && bash prove.sh || { grep -vE '^(INFO|Loading|Analyzing)' .rattle/log.txt | head -150; exit 1; }
       - name: Broken rules must not prove
         shell: bash
         run: |

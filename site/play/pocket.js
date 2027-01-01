@@ -61,14 +61,21 @@ export async function faucet(k) {
 }
 const size = n => n < 128 ? [n] : [n & 127 | 128, n >> 7], W = a => ({ key: a, write: true }), R = a => ({ key: a });
 export { W, R };
-/** Signs and sends instructions, `{ program, accounts: [W(key), R(key)], data }`. This wallet is the only signer. */
-export async function send(k, list, units = 60_000) {
+/** Signs and sends instructions, `{ program, accounts: [W(key), R(key)], data }`. This wallet is the only signer. `tables` are lookup tables, `{ key, has }`. */
+export async function send(k, list, units = 60_000, tables = []) {
   const { value } = await rpc("getLatestBlockhash", { commitment: "confirmed" }), names = new Map(), add = (a, write) => { const n = to58(a); names.set(n, { a, write: write || names.get(n)?.write }) };
   list = [{ program: BUDGET, accounts: [], data: [2, ...number(units, 4)] }, ...net.main ? [{ program: BUDGET, accounts: [], data: [3, ...number(50_000, 8)] }] : [], ...list];
   for (const { program, accounts } of list) { for (const { key, write } of accounts) add(key, write); add(program) }
   names.delete(k.at);
-  const rest = [...names.values()].sort((a, b) => !!b.write - !!a.write), keys = [k.me, ...rest.map(r => r.a)], at = new Map(keys.map((a, i) => [to58(a), i]));
-  const m = Uint8Array.from([1, 0, rest.filter(r => !r.write).length, keys.length, ...keys.flatMap(a => [...a]), ...from58(value.blockhash), list.length, ...list.flatMap(({ program, accounts, data }) => [at.get(to58(program)), accounts.length, ...accounts.map(({ key }) => at.get(to58(key))), ...size(data.length), ...data])]);
+  const programs = new Set(list.map(i => to58(i.program))), found = new Map();
+  tables = tables.map(t => ({ key: t.key, write: [], read: [], has: new Map(t.has.map((a, i) => [a, i])) }));
+  for (const [n, { write }] of names) { const t = !programs.has(n) && tables.find(t => t.has.has(n)); if (t) { found.set(n, t); t[write ? "write" : "read"].push(n) } }
+  tables = tables.filter(t => t.write.length + t.read.length);
+  const rest = [...names.entries()].filter(([n]) => !found.has(n)).map(([, r]) => r).sort((a, b) => !!b.write - !!a.write), keys = [k.me, ...rest.map(r => r.a)];
+  const at = new Map([...keys.map(to58), ...tables.flatMap(t => t.write), ...tables.flatMap(t => t.read)].map((n, i) => [n, i]));
+  const m = Uint8Array.from([...tables.length ? [128] : [], 1, 0, rest.filter(r => !r.write).length, keys.length, ...keys.flatMap(a => [...a]), ...from58(value.blockhash), list.length, ...list.flatMap(({ program, accounts, data }) => [at.get(to58(program)), accounts.length, ...accounts.map(({ key }) => at.get(to58(key))), ...size(data.length), ...data]),
+    ...tables.length ? [tables.length, ...tables.flatMap(t => [...t.key, t.write.length, ...t.write.map(n => t.has.get(n)), t.read.length, ...t.read.map(n => t.has.get(n))])] : []]);
+  if (m.length > 1167) throw Error("That swap is too long for one transaction. Try another amount.");
   let done;
   if (k.sign) { done = await k.sign(Uint8Array.from([1, ...new Uint8Array(64), ...m])); if (done.signature) return landed(to58(done.signature), null, value.lastValidBlockHeight); done = done.bytes }
   else done = Uint8Array.from([1, ...new Uint8Array(await crypto.subtle.sign("Ed25519", k.secret, m)), ...m]);

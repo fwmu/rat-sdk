@@ -13,13 +13,13 @@ use tokens::TOKEN_2022;
 const PLATFORM: Address = address("5fE3kynUH3xSyAivBZeXbhkyKN2WJnYZtVzX8tiQKpT3");
 /// How many of the last prices a coin remembers, for its small chart on the board.
 const PRICES: usize = 24;
-/// How many minutes with trades it remembers, for its big one.
+/// How many minutes with trades it remembers for its big one, and how many quarters of an hour.
 const CANDLES: usize = 96;
 
 part! {
-    /// One minute of trading. It opens where the one before it closed. Minutes without a trade have none.
+    /// A minute of trading, or a quarter of an hour. It opens where the one before it closed. Times without a trade have none.
     pub struct Candle {
-        /// Minutes since 1970.
+        /// When it starts, in minutes since 1970.
         minute: U32,
         high: U32,
         low: U32,
@@ -55,6 +55,9 @@ state! {
         /// The newest candle is at `minutes % CANDLES`.
         minutes: U32,
         candles: [Candle; CANDLES],
+        /// The same again, for quarters of an hour.
+        quarters: U32,
+        long: [Candle; CANDLES],
     }
 }
 
@@ -188,7 +191,9 @@ fn make(input: Input<7>) -> Result<(), u64> {
     c.sol.set(START_SOL);
     c.tokens.set(START_TOKENS);
     c.prices[0] = first;
-    c.candles[0] = Candle { minute: U32::new((now / 60) as u32), high: first, low: first, close: first, volume: U32::new(0) };
+    let minute = (now / 60) as u32;
+    c.candles[0] = Candle { minute: U32::new(minute), high: first, low: first, close: first, volume: U32::new(0) };
+    c.long[0] = Candle { minute: U32::new(minute - minute % 15), ..c.candles[0] };
     Ok(())
 }
 
@@ -205,8 +210,14 @@ fn remember(c: &mut Coin, t: &Trade) {
 
     let minute = (sysvar::clock().time as u64 / 60) as u32;
     let volume = (t.moved / 1000).min(u32::MAX as u64) as u32;
-    let at = c.minutes.get();
-    let last = &mut c.candles[at as usize % CANDLES];
+    draw(&mut c.minutes, &mut c.candles, minute, now, volume);
+    draw(&mut c.quarters, &mut c.long, minute - minute % 15, now, volume);
+}
+
+/// Puts a trade into the candle that starts at `minute`, or into a new one.
+fn draw(newest: &mut U32, candles: &mut [Candle; CANDLES], minute: u32, now: u32, volume: u32) {
+    let at = newest.get();
+    let last = &mut candles[at as usize % CANDLES];
     // The clock can step back a little, and then the trade belongs to the newest candle.
     if minute <= last.minute.get() {
         last.high.set(last.high.get().max(now));
@@ -216,8 +227,8 @@ fn remember(c: &mut Coin, t: &Trade) {
     } else {
         let open = last.close.get();
         let next = at.wrapping_add(1);
-        c.minutes.set(next);
-        c.candles[next as usize % CANDLES] =
+        newest.set(next);
+        candles[next as usize % CANDLES] =
             Candle { minute: U32::new(minute), high: U32::new(open.max(now)), low: U32::new(open.min(now)), close: U32::new(now), volume: U32::new(volume) };
     }
 }

@@ -273,7 +273,7 @@ shutil.copy(here / "pit-card.png", out / "pit" / "card.png")
 
 # The launchpad and the lottery, with play money
 shutil.copytree(here / "play", out / "play", ignore=shutil.ignore_patterns("*.html"))
-for page_name, bytes_ in {"launch": 15840, "lottery": 8544, "quantum": 4064}.items():  # what is on devnet
+for page_name, bytes_ in {"launch": 30976, "lottery": 8544, "quantum": 4064}.items():  # what is on devnet
     shutil.copytree(here / page_name, out / page_name)
     (out / page_name / "index.html").write_text((here / f"{page_name}.html").read_text().replace("{{STYLE}}", style).replace("{{PLAY}}", (here / "play" / "style.html").read_text()).replace("{{BYTES}}", f"{bytes_:,}"))
 
@@ -285,13 +285,16 @@ shutil.move(out / "launch", own)
 shutil.copytree(out / "play", own / "play")
 (own / "run" / "lib").mkdir(parents=True)
 shutil.copy(here / "run" / "chain.js", own / "run" / "chain.js")
-shutil.copy(here / "run" / "lib" / "figtree.woff2", own / "run" / "lib" / "figtree.woff2")
 for lib in ("app.js", "mobile.js"):  # the wallets, for mainnet
     shutil.copy(here / "run" / "lib" / lib, own / "run" / "lib" / lib)
 shutil.copy(here / "theme.js", own / "theme.js")
 shutil.copy(here.parent / "assets" / "logo.svg", own / "logo.svg")
 for file in [own / "index.html", *own.glob("*.js")]:  # these moved up a folder
     file.write_text(re.sub(r"""(["'(])\.\./(play|run|theme\.js|logo\.svg)""", r"\1./\2", file.read_text()))
+# Wallets ask this small worker for the name and the rat of a coin. Everything else is a file.
+(own / "_worker.js").write_text((here / "launch" / "rat.js").read_text().replace("export ", "") + (here / "launch-names.js").read_text())
+(own / "_routes.json").write_text('{"version":1,"include":["/c/*","/r/*"],"exclude":[]}')
+shutil.rmtree(own / "lib")
 (out / "launch").mkdir()
 (out / "launch" / "index.html").write_text('<!doctype html><meta charset="utf-8"><title>Launch</title><link rel="canonical" href="https://launch.ratsdk.fun/"><script>location.replace("https://launch.ratsdk.fun/" + location.hash)</script><meta http-equiv="refresh" content="1;url=https://launch.ratsdk.fun/"><a href="https://launch.ratsdk.fun/">launch.ratsdk.fun</a>')
 

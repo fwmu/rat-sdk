@@ -73,12 +73,12 @@ const collect = (c, to = PLATFORM) => send(call(4, [plain(to), plain(c.coin)]));
 const held = (where) => { const d = svm.getAccount(where).data; return new DataView(d.buffer, d.byteOffset).getBigUint64(64, true); };
 function read(c) {
   const d = svm.getAccount(c.coin).data, v = new DataView(d.buffer, d.byteOffset, d.length), u64 = (at) => v.getBigUint64(at, true), name = (from, to) => new TextDecoder().decode(d.slice(from, to)).replace(/\0+$/, "");
-  assert.equal(d.length, 2199);
-  const u32 = (at) => v.getUint32(at, true);
+  assert.equal(d.length, 4123);
+  const u32 = (at) => v.getUint32(at, true), candles = (from) => Array.from({ length: 96 }, (_, i) => { const p = from + 20 * i; return { minute: u32(p), high: u32(p + 4), low: u32(p + 8), close: u32(p + 12), volume: u32(p + 16) }; });
   return {
     maker: text(d.slice(1, 33)), mint: text(d.slice(33, 65)), vault: text(d.slice(65, 97)), number: u32(97), pool: d[102] === 1, name: name(103, 127), ticker: name(127, 135), made: u64(135),
     sol: u64(143), tokens: u64(151), fees: u64(159), owed: u64(167), trades: u32(175), prices: Array.from({ length: 24 }, (_, i) => u32(179 + 4 * i)),
-    minutes: u32(275), candles: Array.from({ length: 96 }, (_, i) => { const p = 279 + 20 * i; return { minute: u32(p), high: u32(p + 4), low: u32(p + 8), close: u32(p + 12), volume: u32(p + 16) }; }),
+    minutes: u32(275), candles: candles(279), quarters: u32(2199), long: candles(2203),
   };
 }
 /** The SOL that has to be in the coin's account, besides its rent. */
@@ -254,10 +254,11 @@ test("the price can rise a thousandfold in the pool", async () => {
   assert.equal(balance(c.coin), c.rent + owed_(read(c)));
 });
 
-test("keeps a candle for each minute with trades", async () => {
+test("keeps a candle for each minute with trades, and for each quarter of an hour", async () => {
   const c = await coin(), ann = await person(), clock = svm.getClock();
   await join(ann, c.mint);
-  const all = [{ ...read(c).candles[0] }];
+  const all = [{ ...read(c).candles[0] }], long = [{ ...read(c).long[0] }];
+  assert.equal(long[0].minute % 15, 0);
   let minute = Number(clock.unixTimestamp) / 60 | 0;
   for (let i = 0; i < 120; i++) {
     const gap = random(3) - (i % 17 === 5 ? 3 : 0);
@@ -269,14 +270,19 @@ test("keeps a candle for each minute with trades", async () => {
       worked(buys ? await buy(c, ann, amount) : await sell(c, ann, amount));
       const now = read(c), close = now.prices[now.trades % 24], volume = Number((buys ? cost(s, amount) : pays(s, amount))[0] / 1000n);
       assert.equal(BigInt(close), now.sol * 10n ** 10n / now.tokens);
-      const last = all.at(-1);
-      if (minute > last.minute) all.push({ minute, high: Math.max(last.close, close), low: Math.min(last.close, close), close, volume });
-      else Object.assign(last, { high: Math.max(last.high, close), low: Math.min(last.low, close), close, volume: last.volume + volume });
+      for (const [list, at] of [[all, minute], [long, minute - (minute % 15)]]) {
+        const last = list.at(-1);
+        if (at > last.minute) list.push({ minute: at, high: Math.max(last.close, close), low: Math.min(last.close, close), close, volume });
+        else Object.assign(last, { high: Math.max(last.high, close), low: Math.min(last.low, close), close, volume: last.volume + volume });
+      }
     }
   }
   const s = read(c), want = all.slice(-96);
   assert.ok(all.length > 60 && s.minutes === all.length - 1);
   assert.deepEqual(want.map((_, i) => s.candles[(s.minutes - want.length + 1 + i) % 96]), want);
+  const slow = long.slice(-96);
+  assert.ok(long.length > 5 && s.quarters === long.length - 1);
+  assert.deepEqual(slow.map((_, i) => s.long[(s.quarters - slow.length + 1 + i) % 96]), slow);
 });
 
 test("the coins are numbered, so a page finds them all", async () => {
