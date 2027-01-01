@@ -43,6 +43,23 @@ theorem eight_times (q : UInt64) : q * 8 = UInt64.ofNat (8 * q.toNat) := by
   simp only [UInt64.toNat_mul, UInt64.toNat_ofNat', e]
   omega
 
+theorem word_before (a k : UInt64) : a + k * 8 - 8 = a + (k - 1) * 8 := by
+  apply UInt64.toNat_inj.mp
+  have e : (8 : UInt64).toNat = 8 := rfl
+  have o : (1 : UInt64).toNat = 1 := rfl
+  have := a.toNat_lt
+  have := k.toNat_lt
+  simp only [UInt64.toNat_add, UInt64.toNat_sub, UInt64.toNat_mul, e, o]
+  omega
+
+theorem byte_before (a k : UInt64) : a + k - 1 = a + (k - 1) := by
+  apply UInt64.toNat_inj.mp
+  have o : (1 : UInt64).toNat = 1 := rfl
+  have := a.toNat_lt
+  have := k.toNat_lt
+  simp only [UInt64.toNat_add, UInt64.toNat_sub, o]
+  omega
+
 theorem words_sound (a b : Ptr) : ∀ (m : Nat) (k : UInt64) (s s' : SvmState), k.toNat = m → words a b k s = .ok () s' →
     s' = s ∧ ∀ j < k.toNat, s.readU64 (a + UInt64.ofNat (8 * j)) = s.readU64 (b + UInt64.ofNat (8 * j)) := by
   intro m
@@ -66,7 +83,7 @@ theorem words_sound (a b : Ptr) : ∀ (m : Nat) (k : UInt64) (s s' : SvmState), 
       · exact rest j early
       · have e : (1 : UInt64).toNat = 1 := rfl
         have size := UInt64.toNat_sub_of_le _ _ one
-        rw [eight_times, show (k - 1).toNat = j by omega] at eq
+        rw [word_before, word_before, eight_times, show (k - 1).toNat = j by omega] at eq
         exact eq
 
 theorem bytes_sound (a b : Ptr) : ∀ (m : Nat) (k : UInt64) (s s' : SvmState), k.toNat = m → bytes a b k s = .ok () s' →
@@ -92,6 +109,7 @@ theorem bytes_sound (a b : Ptr) : ∀ (m : Nat) (k : UInt64) (s s' : SvmState), 
       · exact rest i early
       · have e : (1 : UInt64).toNat = 1 := rfl
         have size := UInt64.toNat_sub_of_le _ _ one
+        rw [byte_before, byte_before] at eq
         rw [show UInt64.ofNat i = k - 1 by rw [show i = (k - 1).toNat by omega]; exact UInt64.ofNat_toNat]
         exact eq
 
