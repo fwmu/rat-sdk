@@ -40,29 +40,38 @@ theorem one_le {n : UInt64} (h : ¬ n = 0) : (1 : UInt64) ≤ n := by
   have : n.toNat ≠ 0 := fun z => h (UInt64.toNat_inj.mp z)
   exact UInt64.le_iff_toNat_le.mpr (by show 1 ≤ n.toNat; omega)
 
-/-- The `n` bytes at `a` and at `b` have to be the same. From the end, eight at a time, and the last few one by one.
-(From the end, because `--certify` gives up on a loop that moves a pointer through an account: its range grows by eight a turn.
+/-- The `k` words at `a` and at `b` have to be the same, from the last one to the first.
+(The pointers stay where they are and `k` goes down by one, because that is the kind of loop that a certificate can follow.
 `inputAddr` is for the certificate too: it shows that the loop reads the transaction's input and nothing else.) -/
-def same (a b n : UInt64) : SolanaM Unit :=
-  if zero : n = 0 then pure ()
-  else if eight : 8 ≤ n then do
-    let p ← inputAddr (a + (n - 8)) 8
-    let q ← inputAddr (b + (n - 8)) 8
+def words (a b k : UInt64) : SolanaM Unit :=
+  if zero : k = 0 then pure ()
+  else do
+    let p ← inputAddr (a + (k - 1) * 8) 8
+    let q ← inputAddr (b + (k - 1) * 8) 8
     let x ← rawLoadU64 p
     let y ← rawLoadU64 q
     SolanaM.require (x == y) notWhatYouSaw
-    same a b (n - 8)
+    words a b (k - 1)
+termination_by k.toNat
+decreasing_by exact less (by decide) (one_le zero)
+
+/-- The same for `k` bytes. -/
+def bytes (a b k : UInt64) : SolanaM Unit :=
+  if zero : k = 0 then pure ()
   else do
-    let p ← inputAddr (a + (n - 1)) 1
-    let q ← inputAddr (b + (n - 1)) 1
+    let p ← inputAddr (a + (k - 1)) 1
+    let q ← inputAddr (b + (k - 1)) 1
     let x ← rawLoadU8 p
     let y ← rawLoadU8 q
     SolanaM.require (x == y) notWhatYouSaw
-    same a b (n - 1)
-termination_by n.toNat
-decreasing_by
-  · exact less (by decide) eight
-  · exact less (by decide) (one_le zero)
+    bytes a b (k - 1)
+termination_by k.toNat
+decreasing_by exact less (by decide) (one_le zero)
+
+/-- The `n` bytes at `a` and at `b` have to be the same: first the whole words, and then the last few bytes. -/
+@[inline] def same (a b n : UInt64) : SolanaM Unit := do
+  words a b (n / 8)
+  bytes (a + n / 8 * 8) (b + n / 8 * 8) (n % 8)
 
 /-- `p` is the proposal and `c` what it does, as the runtime lays accounts out. `shown` are the `len` bytes that were signed. -/
 @[inline] def check (p c shown len : Ptr) : SolanaM Unit := do
