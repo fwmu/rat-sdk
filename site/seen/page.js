@@ -1,6 +1,7 @@
 import { from58, to58 } from "../run/chain.js";
 import { account, mainnet, rpc, seen } from "../play/pocket.js";
 import { SQUADS, contentAt, explain, proposalAt, read, vaultAt } from "./read.js";
+import { named } from "./words.js";
 
 if (top !== self) { document.body.textContent = "Open this page by itself."; throw new Error("framed") }
 mainnet(["https://solana-rpc.publicnode.com"], null);
@@ -11,23 +12,31 @@ const link = (at) => el("a", { href: seen(at), target: "_blank", rel: "noopener"
 function step(s) {
   const d = el("dl"), row = (name, value) => { if (value) d.append(el("dt", {}, name), el("dd", {}, link(value))) };
   row("From", s.from); row("Token", s.mint); row(s.unknown ? "Program" : "To", s.to);
+  for (const [name, value] of s.values ?? []) d.append(el("dt", {}, name.replaceAll("_", " ")), el("dd", {}, value));
   const li = el("li", { className: s.unknown ? "unknown" : s.care ? "care" : "" }, el("h3", {}, s.say), s.more && el("p", {}, s.more), d.childElementCount ? d : null);
   if (s.list?.length || s.raw) li.append(el("details", {}, el("summary", {}, "All of it"), el("pre", {}, [...(s.list ?? []), s.raw && `data ${s.raw}`].filter(Boolean).join("\n"))));
   return li;
 }
 /** `t` is the content, `p` the proposal and `m` the multisig, if we have them. */
 async function show({ t, data, all, p, m }) {
-  const lines = t.kind === "settings" ? t.lines : explain(t, all), unknown = lines.filter((s) => s.unknown).length, vault = t.kind === "transfers" ? await vaultAt(t.multisig, t.vaultNumber) : null;
+  const lines = t.kind === "settings" ? t.lines : await withNames(explain(t, all), t.steps), unknown = lines.filter((s) => s.unknown).length, vault = t.kind === "transfers" ? await vaultAt(t.multisig, t.vaultNumber) : null;
   const sum = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", data)), (b) => b.toString(16).padStart(2, "0")).join("").toUpperCase();
   const votes = p && m ? `${p.yes.length} of ${m.need} votes` : p ? `${p.yes.length} ${p.yes.length === 1 ? "vote" : "votes"}` : "";
   $("out").replaceChildren(el("div", { className: "sheet" },
     el("div", { className: "top" }, el("b", {}, `Proposal ${t.number}`), el("span", {}, [p?.status ?? "No vote yet", votes].filter(Boolean).join(", "))),
-    unknown ? el("p", { className: "warn" }, unknown === 1 ? "There is a step in here that we can’t read. Ask whoever made it, and don’t approve what you don’t understand." : `There are ${unknown} steps in here that we can’t read. Ask whoever made them, and don’t approve what you don’t understand.`) : null,
+    unknown ? el("p", { className: "warn" }, unknown === 1 ? "There is a step in here that we can’t check. Ask whoever made it, and don’t approve what you don’t understand." : `There are ${unknown} steps in here that we can’t check. Ask whoever made them, and don’t approve what you don’t understand.`) : null,
     m?.control ? el("p", { className: "warn" }, `One key can change this multisig without a vote: ${m.control}`) : null,
     lines.length ? el("ol", { className: "steps" }, ...lines.map(step)) : el("p", {}, "It does nothing at all."),
     vault && el("p", { style: "margin:0;padding-top:14px;border-top:1px solid var(--line);font-size:15px;overflow-wrap:anywhere" }, `Paid from vault ${t.vaultNumber}: `, link(vault)),
     el("div", { className: "print" }, el("b", {}, "Check it on a second device"), el("code", {}, sum.match(/.{4}/g).join(" ")), el("small", {}, "Open this page on your phone too, and read the same proposal there. All 64 characters have to match. If they don’t, one of the two is lying to you.")),
   ));
+}
+/** The names, if they come within five seconds. Nobody has to wait for them. */
+const withNames = (lines, steps) => Promise.race([named(lines, steps, describe), new Promise((done) => setTimeout(done, 5000, lines))]);
+/** The bytes of these accounts, each only if it belongs to its program. */
+async function describe(at, programs) {
+  const { value } = await rpc("getMultipleAccounts", at, { encoding: "base64", commitment: "confirmed" });
+  return value.map((a, i) => a?.owner === programs[i] ? Uint8Array.from(atob(a.data[0]), (c) => c.charCodeAt(0)) : null);
 }
 /** The addresses that the steps point at. The ones from lookup tables come after the others: first those that can change, then the rest. */
 async function addresses(t) {

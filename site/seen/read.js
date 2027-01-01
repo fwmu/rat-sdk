@@ -92,6 +92,7 @@ export function explain(t, all = t.keys.map((k) => k.at)) {
         if (what === 2) { const amount = d.number(8); d.end(); need(2); return { say: `Send ${coin(amount, 9)} SOL`, from: at(0), to: at(1) } }
         if (what === 0) { const amount = d.number(8), size = d.number(8), owner = d.key(); d.end(); need(2); return { say: `Make an account with ${coin(amount, 9)} SOL`, to: at(1), more: `${size} bytes, owned by ${owner}` } }
         if (what === 1) { const owner = d.key(); d.end(); need(1); return { say: "Hand an account over to another program", from: at(0), to: owner, care: true } }
+        if (what === 3) { const base = d.key(), seed = new TextDecoder("utf-8", { fatal: true }).decode(d.take(Number(d.number(8)))), amount = d.number(8), size = d.number(8), owner = d.key(); d.end(); need(2); return { say: `Make an account with ${coin(amount, 9)} SOL`, to: at(1), more: `${size} bytes, owned by ${owner}. Its address comes from ${base} and “${seed}”.` } }
         if (what === 4) { d.end(); need(3); return { say: "Use up a durable nonce", to: at(0) } }
       }
       if (name === "Token" || name === "Token-2022") {
@@ -106,8 +107,10 @@ export function explain(t, all = t.keys.map((k) => k.at)) {
         if (what === 14) { const amount = d.number(8), digits = d.u8(); d.end(); need(3); return { say: `Mint ${coin(amount, digits)} new tokens`, mint: at(0), to: at(1), care: true } }
         if (what === 8) { const amount = d.number(8); d.end(); need(3); return { say: "Burn tokens", more: `${amount} units`, mint: at(1), from: at(0), care: true } }
         if (what === 15) { const amount = d.number(8), digits = d.u8(); d.end(); need(3); return { say: `Burn ${coin(amount, digits)} tokens`, mint: at(1), from: at(0), care: true } }
+        if (what === 17) { d.end(); need(1); return { say: "Count the wrapped SOL in an account again", to: at(0) } }
         if (what === 9) { d.end(); need(3); return { say: "Close a token account", from: at(0), to: at(1), more: "What is left in SOL goes to the address above." } }
       }
+      if (name === "Vote") { const what = Number(d.number(4)); if (what === 3) { const amount = d.number(8); d.end(); need(3); return { say: `Take ${coin(amount, 9)} SOL out of a vote account`, from: at(0), to: at(1) } } }
       if (name === "Token accounts" && (step.data.length === 0 || (step.data.length === 1 && step.data[0] < 2))) { need(4); return { say: "Make a token account", to: at(1), mint: at(3), more: `For ${at(2)}` } }
       if (name === "Program loader") {
         const what = Number(d.number(4));

@@ -383,7 +383,7 @@ for f in ("gb.js", "signer.gb", "signer.json", "card.png"):
 # Seen: what a multisig proposal really does.
 (out / "seen").mkdir()
 (out / "seen" / "index.html").write_text((here / "seen.html").read_text().replace("{{STYLE}}", style))
-for f in ("page.js", "read.js", "hill.webp", "hill-small.webp", "card.png"):
+for f in ("page.js", "read.js", "words.js", "hill.webp", "hill-small.webp", "card.png"):
     shutil.copy(here / "seen" / f, out / "seen" / f)
 
 # The infection: who was picked, what was sent and who bought after that. ~/x-growth/ratsdk/infection writes data.json.
