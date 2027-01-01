@@ -43,79 +43,71 @@ theorem eight_times (q : UInt64) : q * 8 = UInt64.ofNat (8 * q.toNat) := by
   simp only [UInt64.toNat_mul, UInt64.toNat_ofNat', e]
   omega
 
-theorem words_sound : ∀ (m : Nat) (a b k : UInt64) (s s' : SvmState), k.toNat = m → words a b k s = .ok () s' →
-    s' = s ∧ ∀ j < k.toNat, s.readU64 (a + UInt64.ofNat (8 * j)) = s.readU64 (b + UInt64.ofNat (8 * j)) := by
+theorem words_sound (a b k : UInt64) : ∀ (m : Nat) (i : UInt64) (s s' : SvmState), (k - i).toNat = m → words a b i k s = .ok () s' →
+    s' = s ∧ ∀ j, i.toNat ≤ j → j < k.toNat → s.readU64 (a + UInt64.ofNat (8 * j)) = s.readU64 (b + UInt64.ofNat (8 * j)) := by
   intro m
   induction m using Nat.strongRecOn with
   | ind m ih =>
-    intro a b k s s' hm h
+    intro i s s' hm h
     unfold words at h
-    by_cases zero : k = 0
-    · subst zero
-      simp only [↓reduceDIte, Pure.pure, SolanaM.pure, SvmStep.ok.injEq, true_and] at h
-      exact ⟨h.symm, fun j hj => absurd hj (by simp)⟩
-    · simp only [dif_neg zero] at h
+    by_cases done : i ≥ k
+    · simp only [dif_pos done, Pure.pure, SolanaM.pure, SvmStep.ok.injEq, true_and] at h
+      have := UInt64.le_iff_toNat_le.mp done
+      exact ⟨h.symm, fun j _ _ => by omega⟩
+    · simp only [dif_neg done] at h
       replace h := of_inputAddr_bind (of_inputAddr_bind h)
       simp only [bind_ok_iff, require_ok_iff, rawLoadU64_ok_iff] at h
       obtain ⟨_, _, ⟨rfl, rfl⟩, _, _, ⟨rfl, rfl⟩, _, _, ⟨eq, rfl⟩, h⟩ := h
       replace eq := eq_of_beq eq
-      have one := one_le zero
-      obtain ⟨rfl, rest⟩ := ih _ (hm ▸ less (k := 1) (by decide) one) _ _ _ _ _ rfl h
-      refine ⟨rfl, fun j hj => ?_⟩
-      have e : (1 : UInt64).toNat = 1 := rfl
-      have size := UInt64.toNat_sub_of_le _ _ one
-      cases j with
-      | zero => simpa using eq
-      | succ j =>
-        have next := rest j (by omega)
-        have e8 : (8 : UInt64) = UInt64.ofNat 8 := rfl
-        rw [e8, further, further, show 8 + 8 * j = 8 * (j + 1) by omega] at next
-        exact next
+      obtain ⟨next, lt⟩ := nearer done
+      obtain ⟨rfl, rest⟩ := ih _ (hm ▸ lt) _ _ _ rfl h
+      refine ⟨rfl, fun j hi hk => ?_⟩
+      by_cases now : j = i.toNat
+      · subst now
+        rw [eight_times] at eq
+        exact eq
+      · exact rest j (by omega) hk
 
-theorem bytes_sound : ∀ (m : Nat) (a b k : UInt64) (s s' : SvmState), k.toNat = m → bytes a b k s = .ok () s' →
-    s' = s ∧ ∀ i < k.toNat, s.mem (a + UInt64.ofNat i) = s.mem (b + UInt64.ofNat i) := by
+theorem bytes_sound (a b k : UInt64) : ∀ (m : Nat) (i : UInt64) (s s' : SvmState), (k - i).toNat = m → bytes a b i k s = .ok () s' →
+    s' = s ∧ ∀ j, i.toNat ≤ j → j < k.toNat → s.mem (a + UInt64.ofNat j) = s.mem (b + UInt64.ofNat j) := by
   intro m
   induction m using Nat.strongRecOn with
   | ind m ih =>
-    intro a b k s s' hm h
+    intro i s s' hm h
     unfold bytes at h
-    by_cases zero : k = 0
-    · subst zero
-      simp only [↓reduceDIte, Pure.pure, SolanaM.pure, SvmStep.ok.injEq, true_and] at h
-      exact ⟨h.symm, fun i hi => absurd hi (by simp)⟩
-    · simp only [dif_neg zero] at h
+    by_cases done : i ≥ k
+    · simp only [dif_pos done, Pure.pure, SolanaM.pure, SvmStep.ok.injEq, true_and] at h
+      have := UInt64.le_iff_toNat_le.mp done
+      exact ⟨h.symm, fun j _ _ => by omega⟩
+    · simp only [dif_neg done] at h
       replace h := of_inputAddr_bind (of_inputAddr_bind h)
       simp only [bind_ok_iff, require_ok_iff, rawLoadU8_ok_iff] at h
       obtain ⟨_, _, ⟨rfl, rfl⟩, _, _, ⟨rfl, rfl⟩, _, _, ⟨eq, rfl⟩, h⟩ := h
       replace eq := eq_of_beq eq
-      have one := one_le zero
-      obtain ⟨rfl, rest⟩ := ih _ (hm ▸ less (k := 1) (by decide) one) _ _ _ _ _ rfl h
-      refine ⟨rfl, fun i hi => ?_⟩
-      have e : (1 : UInt64).toNat = 1 := rfl
-      have size := UInt64.toNat_sub_of_le _ _ one
-      cases i with
-      | zero => simpa [SvmState.readU8] using eq
-      | succ i =>
-        have next := rest i (by omega)
-        have e1 : (1 : UInt64) = UInt64.ofNat 1 := rfl
-        rw [e1, further, further, show 1 + i = i + 1 by omega] at next
-        exact next
+      obtain ⟨next, lt⟩ := nearer done
+      obtain ⟨rfl, rest⟩ := ih _ (hm ▸ lt) _ _ _ rfl h
+      refine ⟨rfl, fun j hi hk => ?_⟩
+      by_cases now : j = i.toNat
+      · subst now
+        rw [UInt64.ofNat_toNat]
+        exact eq
+      · exact rest j (by omega) hk
 
 theorem same_sound {a b n : UInt64} {s s' : SvmState} (h : same a b n s = .ok () s') :
     s' = s ∧ ∀ i < n.toNat, s.mem (a + UInt64.ofNat i) = s.mem (b + UInt64.ofNat i) := by
   unfold same at h
   simp only [bind_ok_iff] at h
   obtain ⟨_, _, w, h⟩ := h
-  obtain ⟨rfl, w⟩ := words_sound _ _ _ _ _ _ rfl w
-  obtain ⟨rfl, t⟩ := bytes_sound _ _ _ _ _ _ rfl h
+  obtain ⟨rfl, w⟩ := words_sound _ _ _ _ _ _ _ rfl w
+  obtain ⟨rfl, t⟩ := bytes_sound _ _ _ _ _ _ _ rfl h
   refine ⟨rfl, fun i hi => ?_⟩
   have q : (n / 8).toNat = n.toNat / 8 := UInt64.toNat_div n 8
   have r : (n % 8).toNat = n.toNat % 8 := UInt64.toNat_mod n 8
   by_cases early : i < 8 * (n.toNat / 8)
-  · have e := bytes_of_word (w (i / 8) (by omega)) (k := i % 8) (by omega)
+  · have e := bytes_of_word (w (i / 8) (Nat.zero_le _) (by omega)) (k := i % 8) (by omega)
     rw [further, further, show 8 * (i / 8) + i % 8 = i by omega] at e
     exact e
-  · have e := t (i - 8 * (n.toNat / 8)) (by omega)
+  · have e := t (i - 8 * (n.toNat / 8)) (Nat.zero_le _) (by omega)
     rw [eight_times, q, further, further, show 8 * (n.toNat / 8) + (i - 8 * (n.toNat / 8)) = i by omega] at e
     exact e
 

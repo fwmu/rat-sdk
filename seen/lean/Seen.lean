@@ -32,45 +32,49 @@ def notWhatYouSaw : UInt64 := 13
   let d ← rawLoadU64 (p + 24)
   SolanaM.require (d == 0xa8b79cacd468bf2f) notSquads
 
-theorem less {n k : UInt64} (pos : 0 < k.toNat) (le : k ≤ n) : (n - k).toNat < n.toNat := by
-  have := UInt64.le_iff_toNat_le.mp le
-  rw [UInt64.toNat_sub_of_le _ _ le]; omega
+theorem nearer {i k : UInt64} (h : ¬ i ≥ k) : (i + 1).toNat = i.toNat + 1 ∧ (k - (i + 1)).toNat < (k - i).toNat := by
+  have lt : i.toNat < k.toNat := by
+    have : ¬ k.toNat ≤ i.toNat := fun le => h (UInt64.le_iff_toNat_le.mpr le)
+    omega
+  have one : (1 : UInt64).toNat = 1 := rfl
+  have := k.toNat_lt
+  have next : (i + 1).toNat = i.toNat + 1 := by rw [UInt64.toNat_add, one]; omega
+  refine ⟨next, ?_⟩
+  rw [UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.mpr (by omega)), UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.mpr (by omega)), next]
+  omega
 
-theorem one_le {n : UInt64} (h : ¬ n = 0) : (1 : UInt64) ≤ n := by
-  have : n.toNat ≠ 0 := fun z => h (UInt64.toNat_inj.mp z)
-  exact UInt64.le_iff_toNat_le.mpr (by show 1 ≤ n.toNat; omega)
-
-/-- The `k` words at `a` and at `b` have to be the same.
-(`inputAddr` is for the certificate: it shows that the loop reads the transaction's input and nothing else.) -/
-def words (a b k : UInt64) : SolanaM Unit :=
-  if zero : k = 0 then pure ()
+/-- The words `i` to `k` at `a` and at `b` have to be the same.
+(It counts up by one and `a` and `b` stay put, because that is a loop that `lean-svm certify` can follow. `inputAddr` is for the
+certificate too: it shows that the loop reads the transaction's input and nothing else.) -/
+def words (a b i k : UInt64) : SolanaM Unit :=
+  if done : i ≥ k then pure ()
   else do
-    let p ← inputAddr a 8
-    let q ← inputAddr b 8
+    let p ← inputAddr (a + i * 8) 8
+    let q ← inputAddr (b + i * 8) 8
     let x ← rawLoadU64 p
     let y ← rawLoadU64 q
     SolanaM.require (x == y) notWhatYouSaw
-    words (p + 8) (q + 8) (k - 1)
-termination_by k.toNat
-decreasing_by exact less (by decide) (one_le zero)
+    words a b (i + 1) k
+termination_by (k - i).toNat
+decreasing_by exact (nearer done).2
 
-/-- The same for `k` bytes. -/
-def bytes (a b k : UInt64) : SolanaM Unit :=
-  if zero : k = 0 then pure ()
+/-- The same for the bytes `i` to `k`. -/
+def bytes (a b i k : UInt64) : SolanaM Unit :=
+  if done : i ≥ k then pure ()
   else do
-    let p ← inputAddr a 1
-    let q ← inputAddr b 1
+    let p ← inputAddr (a + i) 1
+    let q ← inputAddr (b + i) 1
     let x ← rawLoadU8 p
     let y ← rawLoadU8 q
     SolanaM.require (x == y) notWhatYouSaw
-    bytes (p + 1) (q + 1) (k - 1)
-termination_by k.toNat
-decreasing_by exact less (by decide) (one_le zero)
+    bytes a b (i + 1) k
+termination_by (k - i).toNat
+decreasing_by exact (nearer done).2
 
 /-- The `n` bytes at `a` and at `b` have to be the same: first the whole words, and then the last few bytes. -/
 @[inline] def same (a b n : UInt64) : SolanaM Unit := do
-  words a b (n / 8)
-  bytes (a + n / 8 * 8) (b + n / 8 * 8) (n % 8)
+  words a b 0 (n / 8)
+  bytes (a + n / 8 * 8) (b + n / 8 * 8) 0 (n % 8)
 
 /-- `p` is the proposal and `c` what it does, as the runtime lays accounts out. `shown` are the `len` bytes that were signed. -/
 @[inline] def check (p c shown len : Ptr) : SolanaM Unit := do
