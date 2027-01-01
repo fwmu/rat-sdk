@@ -1,0 +1,1 @@
+{ "id": "second-screen", "name": "Second screen", "version": "1.0.0", "author": "@ratsdk", "summary": "Reads a Squads proposal from the chain and says what it does, away from your laptop.", "icon": "eye", "accent": "E8553A", "category": "tools", "permissions": ["rpc"] }
