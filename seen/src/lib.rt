@@ -44,10 +44,11 @@ fn check(input: Input<2>) -> Result<(), u64> {
     let (p, c) = (proposal.data(), content.data());
     // Both say which multisig they are for, and their number in it. Squads makes one of each for a number.
     let kind = number(c, 0)?;
-    may_vote(
+    let code = may_vote(
         same(proposal.owner(), &SQUADS) && same(content.owner(), &SQUADS),
         number(p, 0)? == PROPOSAL && (kind == TRANSFERS || kind == SETTINGS),
         same(key(p, 8)?, key(c, 8)?) && number(p, 40)? == number(c, 72)?,
         same(&sha256(&[c]), hash),
-    ).map_err(refuse)
+    );
+    if code == 0 { Ok(()) } else { Err(refuse(code)) }
 }

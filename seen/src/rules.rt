@@ -5,16 +5,16 @@ pub const NOT_A_PROPOSAL: u64 = 11;
 pub const OTHER_PROPOSAL: u64 = 12;
 pub const NOT_WHAT_YOU_SAW: u64 = 13;
 
-/// The vote may only go through when all four are true.
+/// The vote may only go through, which is 0, when all four are true.
 #[inline(always)]
 #[total]
-pub fn may_vote(squads: bool, kinds: bool, belongs: bool, seen: bool) -> Result<(), u64>
-    ensures all_of_them { result ≡ Ok () → (squads ≡ true) × (kinds ≡ true) × (belongs ≡ true) × (seen ≡ true) }
-    ensures nothing_else { (squads ≡ true) × (kinds ≡ true) × (belongs ≡ true) × (seen ≡ true) → result ≡ Ok () }
+pub fn may_vote(squads: bool, kinds: bool, belongs: bool, seen: bool) -> u64
+    ensures all_of_them { result ≡ 0 → (squads ≡ true) × (kinds ≡ true) × (belongs ≡ true) × (seen ≡ true) }
+    ensures never_stuck { squads ≡ true → kinds ≡ true → belongs ≡ true → seen ≡ true → result ≡ 0 }
 {
-    if !squads { return Err(NOT_SQUADS); }
-    if !kinds { return Err(NOT_A_PROPOSAL); }
-    if !belongs { return Err(OTHER_PROPOSAL); }
-    if !seen { return Err(NOT_WHAT_YOU_SAW); }
-    Ok(())
+    if !squads { return NOT_SQUADS; }
+    if !kinds { return NOT_A_PROPOSAL; }
+    if !belongs { return OTHER_PROPOSAL; }
+    if !seen { return NOT_WHAT_YOU_SAW; }
+    0
 }
