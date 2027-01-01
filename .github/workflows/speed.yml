@@ -2,27 +2,36 @@ name: speed
 on: { push: { branches: [speed-test] } }
 permissions: { contents: read }
 jobs:
-  seen:
+  core:
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
-    strategy: { fail-fast: false, matrix: { with: ["none", "308", "318", "318 319"] } }
+    timeout-minutes: 90
+    strategy: { fail-fast: false, matrix: { run: [1, 2] } }
     steps:
-      - uses: actions/checkout@v4
-      - name: lean-svm with ${{ matrix.with }}
-        run: |
-          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
-          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
-          git clone -q https://github.com/aeyakovenko/lean-svm /tmp/l && cd /tmp/l && git checkout -q 0fd3e08ede4947f41be35a3548d4f6690d524f4a
-          git config user.name t; git config user.email t@t
-          for n in ${{ matrix.with }}; do [ $n = none ] || { git fetch -q origin pull/$n/head && git merge -q --no-edit FETCH_HEAD; }; done
-          git log --oneline -4
-          python3 "$GITHUB_WORKSPACE/time.py"
-          cp "$GITHUB_WORKSPACE"/Seen*.lean . && printf '\n[[lean_lib]]\nname = "Seen"\n\n[[lean_lib]]\nname = "SeenProof"\n' >> lakefile.toml
-      - name: Build, time and certify
+      - name: Four compilers, one machine
         shell: bash {0}
         run: |
-          cd /tmp/l
-          lake build Seen SeenProof lean-svm > /tmp/log 2>&1 || { echo "::error::build: $(grep -A8 'error' /tmp/log | head -c 3000 | tr '\n' ' ')"; exit 1; }
-          for i in 1 2 3; do /usr/bin/time -f "whole %e s" lake exe lean-svm build Seen Seen.entrypoint -o seen.so --certify > /tmp/log 2>&1 || { echo "::error::certify: $(tail -20 /tmp/log | head -c 3000 | tr '\n' ' ')"; exit 1; }; echo "::notice::with ${{ matrix.with }}: $(grep -E 'RATTIME|whole' /tmp/log | tr '\n' ' ') $(wc -c < seen.so) bytes $(sha256sum < seen.so)"; done
-          lake exe lean-svm certify Seen Seen.entrypoint --so seen.so --kernel-proof --jobs 1 > /tmp/log 2>&1; ok=$?
-          echo "::notice::with ${{ matrix.with }}: $(grep -E 'kernel-proof PASS|^axioms:' /tmp/log | tr '\n' ' ') exit $ok"; exit $ok
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          export PATH="$HOME/.elan/bin:$PATH"; say() { echo "::$1::$(head -c 3000 | tr '\n' ' ')"; }
+          git clone -q https://github.com/aeyakovenko/lean-svm /tmp/l && cd /tmp/l && git checkout -q 0fd3e08ede4947f41be35a3548d4f6690d524f4a
+          git config user.name t; git config user.email t@t
+          git fetch -q origin pull/318/head:p318 pull/322/head:p322
+          lake build lean-svm > /tmp/log 2>&1 || { tail -20 /tmp/log | say error; exit 1; }
+          for v in none 318 322 both; do
+            cp -a /tmp/l /tmp/c-$v; cd /tmp/c-$v
+            case $v in 318) m=p318;; 322) m=p322;; both) m="p318 p322";; *) m=;; esac
+            for b in $m; do git merge -q --no-edit $b || { echo "merge $v $b" | say error; exit 1; }; done
+            lake build lean-svm > /tmp/log 2>&1 || { tail -20 /tmp/log | say error; exit 1; }
+          done
+          git clone -q https://github.com/aeyakovenko/percolator-lean /tmp/p && cd /tmp/p && git checkout -q e0653a79 || { echo percolator | say error; exit 1; }
+          python3 - <<'P'
+          import re
+          s=open('lakefile.toml').read()
+          s=re.sub(r'git = "https://github.com/aeyakovenko/lean-svm.git"\nrev = "[0-9a-f]+"','path = "/tmp/l"',s); open('lakefile.toml','w').write(s)
+          P
+          rm -f lake-manifest.json; { lake update && lake build Percolator.Core.Program; } > /tmp/log 2>&1 || { tail -20 /tmp/log | say error; exit 1; }
+          order="none 318 322 both"; [ ${{ matrix.run }} = 2 ] && order="both 322 318 none"
+          for v in $order $order; do
+            x=$(find /tmp/c-$v/.lake/build/bin -type f -name lean-svm | head -1)
+            lake env /usr/bin/time -f "%e s wall, %U s cpu, %M kB" "$x" build Percolator.Core.Program Percolator.Core.program -o core.so --certify > /tmp/log 2>&1 || { { echo $v; tail -15 /tmp/log; } | say error; exit 1; }
+            echo "$v: $(tail -1 /tmp/log) | $(wc -c < core.so) bytes $(sha256sum < core.so | cut -c1-16)" | say notice
+          done
