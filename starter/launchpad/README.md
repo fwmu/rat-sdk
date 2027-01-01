@@ -1,6 +1,6 @@
 # my-program
 
-A launchpad, written in Rattle with [rat-sdk](https://github.com/fwmu/rat-sdk). Anyone makes a coin in one transaction, and it trades at once. [Try it](https://launch.ratsdk.fun/) on Solana's test network.
+A launchpad, written in Rattle with [rat-sdk](https://github.com/fwmu/rat-sdk). Anyone makes a coin in one transaction, and it trades at once. [launch.ratsdk.fun](https://launch.ratsdk.fun/) runs a bigger version of it.
 
 You need Node 20.18 or newer, Rust and the [Solana CLI](https://solana.com/docs/intro/installation).
 
