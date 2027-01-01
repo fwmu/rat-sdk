@@ -1,0 +1,28 @@
+name: shazero
+on: { push: { branches: [sha-zero] } }
+permissions: { contents: read }
+jobs:
+  x86:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy: { fail-fast: false, matrix: { os: [ubuntu-24.04, ubuntu-24.04-arm] } }
+    steps:
+      - name: The tests of lean-svm 323 on a native machine
+        shell: bash {0}
+        run: |
+          say() { echo "::$1::$(head -c 3500 | tr '\n' ' ')"; }
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          export PATH="$HOME/.elan/bin:$PATH"
+          git clone -q https://github.com/aeyakovenko/lean-svm /tmp/l && cd /tmp/l
+          git config user.name t; git config user.email t@t
+          git fetch -q origin pull/323/head:p323
+          { lscpu | grep -i 'model name\|architecture\|vendor'; git rev-parse --short origin/main p323; } | say notice
+          (cd svm-runner && cargo test --locked --no-run > /tmp/log0 2>&1) & warm=$!
+          for v in pr merged; do
+            if [ $v = pr ]; then git checkout -q p323; else git checkout -q -B merged origin/main && git merge -q --no-edit p323 || { echo merge | say error; exit 1; }; fi
+            [ $v = pr ] && wait $warm
+            lake build lean-svm Examples.ModelGaps > /tmp/log 2>&1 || { tail -25 /tmp/log | say error; exit 1; }
+            (cd svm-runner && cargo test --locked --test model_gaps > /tmp/out 2>&1); r=$?
+            { echo "$v $(git rev-parse --short HEAD) exit $r"; grep '^test result\|rodata\|null_slice\|FAILED\|^error' /tmp/out; } | say notice
+            [ $r = 0 ] || tail -40 /tmp/out | say error
+          done
