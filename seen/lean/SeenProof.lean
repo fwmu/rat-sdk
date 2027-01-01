@@ -43,29 +43,12 @@ theorem eight_times (q : UInt64) : q * 8 = UInt64.ofNat (8 * q.toNat) := by
   simp only [UInt64.toNat_mul, UInt64.toNat_ofNat', e]
   omega
 
-theorem word_before (a k : UInt64) : a + k * 8 - 8 = a + (k - 1) * 8 := by
-  apply UInt64.toNat_inj.mp
-  have e : (8 : UInt64).toNat = 8 := rfl
-  have o : (1 : UInt64).toNat = 1 := rfl
-  have := a.toNat_lt
-  have := k.toNat_lt
-  simp only [UInt64.toNat_add, UInt64.toNat_sub, UInt64.toNat_mul, e, o]
-  omega
-
-theorem byte_before (a k : UInt64) : a + k - 1 = a + (k - 1) := by
-  apply UInt64.toNat_inj.mp
-  have o : (1 : UInt64).toNat = 1 := rfl
-  have := a.toNat_lt
-  have := k.toNat_lt
-  simp only [UInt64.toNat_add, UInt64.toNat_sub, o]
-  omega
-
-theorem words_sound (a b : Ptr) : ∀ (m : Nat) (k : UInt64) (s s' : SvmState), k.toNat = m → words a b k s = .ok () s' →
+theorem words_sound : ∀ (m : Nat) (a b k : UInt64) (s s' : SvmState), k.toNat = m → words a b k s = .ok () s' →
     s' = s ∧ ∀ j < k.toNat, s.readU64 (a + UInt64.ofNat (8 * j)) = s.readU64 (b + UInt64.ofNat (8 * j)) := by
   intro m
   induction m using Nat.strongRecOn with
   | ind m ih =>
-    intro k s s' hm h
+    intro a b k s s' hm h
     unfold words at h
     by_cases zero : k = 0
     · subst zero
@@ -77,21 +60,24 @@ theorem words_sound (a b : Ptr) : ∀ (m : Nat) (k : UInt64) (s s' : SvmState), 
       obtain ⟨_, _, ⟨rfl, rfl⟩, _, _, ⟨rfl, rfl⟩, _, _, ⟨eq, rfl⟩, h⟩ := h
       replace eq := eq_of_beq eq
       have one := one_le zero
-      obtain ⟨rfl, rest⟩ := ih _ (hm ▸ less (k := 1) (by decide) one) _ _ _ rfl h
+      obtain ⟨rfl, rest⟩ := ih _ (hm ▸ less (k := 1) (by decide) one) _ _ _ _ _ rfl h
       refine ⟨rfl, fun j hj => ?_⟩
-      by_cases early : j < (k - 1).toNat
-      · exact rest j early
-      · have e : (1 : UInt64).toNat = 1 := rfl
-        have size := UInt64.toNat_sub_of_le _ _ one
-        rw [word_before, word_before, eight_times, show (k - 1).toNat = j by omega] at eq
-        exact eq
+      have e : (1 : UInt64).toNat = 1 := rfl
+      have size := UInt64.toNat_sub_of_le _ _ one
+      cases j with
+      | zero => simpa using eq
+      | succ j =>
+        have next := rest j (by omega)
+        have e8 : (8 : UInt64) = UInt64.ofNat 8 := rfl
+        rw [e8, further, further, show 8 + 8 * j = 8 * (j + 1) by omega] at next
+        exact next
 
-theorem bytes_sound (a b : Ptr) : ∀ (m : Nat) (k : UInt64) (s s' : SvmState), k.toNat = m → bytes a b k s = .ok () s' →
+theorem bytes_sound : ∀ (m : Nat) (a b k : UInt64) (s s' : SvmState), k.toNat = m → bytes a b k s = .ok () s' →
     s' = s ∧ ∀ i < k.toNat, s.mem (a + UInt64.ofNat i) = s.mem (b + UInt64.ofNat i) := by
   intro m
   induction m using Nat.strongRecOn with
   | ind m ih =>
-    intro k s s' hm h
+    intro a b k s s' hm h
     unfold bytes at h
     by_cases zero : k = 0
     · subst zero
@@ -103,15 +89,17 @@ theorem bytes_sound (a b : Ptr) : ∀ (m : Nat) (k : UInt64) (s s' : SvmState), 
       obtain ⟨_, _, ⟨rfl, rfl⟩, _, _, ⟨rfl, rfl⟩, _, _, ⟨eq, rfl⟩, h⟩ := h
       replace eq := eq_of_beq eq
       have one := one_le zero
-      obtain ⟨rfl, rest⟩ := ih _ (hm ▸ less (k := 1) (by decide) one) _ _ _ rfl h
+      obtain ⟨rfl, rest⟩ := ih _ (hm ▸ less (k := 1) (by decide) one) _ _ _ _ _ rfl h
       refine ⟨rfl, fun i hi => ?_⟩
-      by_cases early : i < (k - 1).toNat
-      · exact rest i early
-      · have e : (1 : UInt64).toNat = 1 := rfl
-        have size := UInt64.toNat_sub_of_le _ _ one
-        rw [byte_before, byte_before] at eq
-        rw [show UInt64.ofNat i = k - 1 by rw [show i = (k - 1).toNat by omega]; exact UInt64.ofNat_toNat]
-        exact eq
+      have e : (1 : UInt64).toNat = 1 := rfl
+      have size := UInt64.toNat_sub_of_le _ _ one
+      cases i with
+      | zero => simpa [SvmState.readU8] using eq
+      | succ i =>
+        have next := rest i (by omega)
+        have e1 : (1 : UInt64) = UInt64.ofNat 1 := rfl
+        rw [e1, further, further, show 1 + i = i + 1 by omega] at next
+        exact next
 
 theorem same_sound {a b n : UInt64} {s s' : SvmState} (h : same a b n s = .ok () s') :
     s' = s ∧ ∀ i < n.toNat, s.mem (a + UInt64.ofNat i) = s.mem (b + UInt64.ofNat i) := by

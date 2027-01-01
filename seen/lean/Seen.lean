@@ -40,19 +40,17 @@ theorem one_le {n : UInt64} (h : ¬ n = 0) : (1 : UInt64) ≤ n := by
   have : n.toNat ≠ 0 := fun z => h (UInt64.toNat_inj.mp z)
   exact UInt64.le_iff_toNat_le.mpr (by show 1 ≤ n.toNat; omega)
 
-/-- The `k` words at `a` and at `b` have to be the same, from the last one to the first.
-(The pointers stay where they are and `k` goes down by one, because that is the kind of loop that a certificate can follow.
-The address has no `k - 1` in it: the compiler would share it with the last line, and the certificate would lose sight of it.
-`inputAddr` is for the certificate too: it shows that the loop reads the transaction's input and nothing else.) -/
+/-- The `k` words at `a` and at `b` have to be the same.
+(`inputAddr` is for the certificate: it shows that the loop reads the transaction's input and nothing else.) -/
 def words (a b k : UInt64) : SolanaM Unit :=
   if zero : k = 0 then pure ()
   else do
-    let p ← inputAddr (a + k * 8 - 8) 8
-    let q ← inputAddr (b + k * 8 - 8) 8
+    let p ← inputAddr a 8
+    let q ← inputAddr b 8
     let x ← rawLoadU64 p
     let y ← rawLoadU64 q
     SolanaM.require (x == y) notWhatYouSaw
-    words a b (k - 1)
+    words (p + 8) (q + 8) (k - 1)
 termination_by k.toNat
 decreasing_by exact less (by decide) (one_le zero)
 
@@ -60,12 +58,12 @@ decreasing_by exact less (by decide) (one_le zero)
 def bytes (a b k : UInt64) : SolanaM Unit :=
   if zero : k = 0 then pure ()
   else do
-    let p ← inputAddr (a + k - 1) 1
-    let q ← inputAddr (b + k - 1) 1
+    let p ← inputAddr a 1
+    let q ← inputAddr b 1
     let x ← rawLoadU8 p
     let y ← rawLoadU8 q
     SolanaM.require (x == y) notWhatYouSaw
-    bytes a b (k - 1)
+    bytes (p + 1) (q + 1) (k - 1)
 termination_by k.toNat
 decreasing_by exact less (by decide) (one_le zero)
 
