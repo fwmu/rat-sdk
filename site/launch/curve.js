@@ -16,9 +16,9 @@ export function tokensFor(c, lamports) {
 /** What a billion tokens cost, in lamports. */
 export const cap = c => Number(c.sol * SUPPLY / c.tokens);
 export const sold = c => c.pool ? 1 : Number(START_TOKENS - c.tokens) / Number(START_TOKENS - END);
-export const SIZE = 4123, BRIEF = 279;
+export const SIZE = 4123, BRIEF = 279, MINUTES = 2199;
 const PRICES = 24, CANDLES = 96, UNIT = 100_000;
-/** Reads a coin. Its first `BRIEF` bytes are enough for the board, and the candles come after them. */
+/** Reads a coin. Its first `BRIEF` bytes are enough for the board, its first `MINUTES` also hold the one-minute candles, and the longer ones come last. */
 export function read({ at, data }) {
   const v = new DataView(data.buffer, data.byteOffset, data.length), word = (a, b) => new TextDecoder().decode(data.slice(a, b)).replace(/\0+$/, ""), n = i => v.getBigUint64(i, true), u = i => v.getUint32(i, true);
   if (data.length < BRIEF || data[0] !== 1) return null;
@@ -26,7 +26,7 @@ export function read({ at, data }) {
   if (!/^[A-Za-z0-9 ]{1,24}$/.test(c.name) || !/^[A-Z0-9]{1,8}$/.test(c.ticker)) return null;
   const from = Math.max(0, c.trades - PRICES + 1);
   c.prices = Array.from({ length: c.trades - from + 1 }, (_, i) => u(179 + 4 * ((from + i) % PRICES)) * UNIT);
-  if (data.length === SIZE) { const get = from => i => { const p = from + 20 * i; return [u(p), u(p + 4), u(p + 8), u(p + 12), u(p + 16)] }; c.candles = candles(u(275), get(279)); c.long = candles(u(2199), get(2203)) }
+  if (data.length >= MINUTES) { const get = from => i => { const p = from + 20 * i; return [u(p), u(p + 4), u(p + 8), u(p + 12), u(p + 16)] }; c.candles = candles(u(275), get(279)); if (data.length === SIZE) c.long = candles(u(2199), get(2203)) }
   return c;
 }
 /** One candle for each minute that had a trade, or for each quarter of an hour: { time, open, high, low, close, volume }, in seconds and lamports. */

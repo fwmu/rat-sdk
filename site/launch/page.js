@@ -3,7 +3,7 @@ import { R, SYSTEM, W, account, brief, code, key, mainnet, mine, net, number, po
 import { need, purse, refill } from "../play/purse.js";
 import { confetti } from "./confetti.js";
 import { candleChart } from "./candles.js";
-import { BRIEF, END, RAISE, START_SOL, START_TOKENS, board as boardOf, cap, cost, pays, place, read, sold, tokensFor } from "./curve.js";
+import { BRIEF, END, MINUTES, RAISE, START_SOL, START_TOKENS, board as boardOf, cap, cost, pays, place, read, sold, tokensFor } from "./curve.js";
 import { hueOf, rat } from "./rat.js";
 import * as picture from "./picture.js";
 import { quote, ratsOf, swap } from "./rat-pay.js";
@@ -35,7 +35,23 @@ let coins = [], loaded = false, soon = false, by = "trades", open = null, bag = 
 const order = { trades: (a, b) => b.trades - a.trades || b.made - a.made, made: (a, b) => b.made - a.made, cap: (a, b) => cap(b) - cap(a), mine: (a, b) => b.made - a.made }, moves = c => (c.prices.at(-1) / c.prices[0] - 1) * 100, where = c => `#coin=${to58(c.mint)}`;
 function meter(c) { const d = el("div", { className: `meter${c.pool ? " pool" : ""}` }), i = el("i"); i.style.width = `${sold(c) * 100}%`; d.append(i); return d }
 const raised = c => c.pool ? "In its pool" : sold(c) < .0005 ? "Just started" : `${(sold(c) * 100).toFixed(sold(c) < .1 ? 1 : 0)}% sold`;
-function spark(c) { const p = c.prices.length > 1 ? c.prices : [1, 1], a = Math.min(...p), b = Math.max(...p), y = v => b === a ? 36 : 36 - (v - a) / (b - a) * 32, d = p.map((v, i) => `${i ? "L" : "M"}${(i / (p.length - 1) * 230).toFixed(1)} ${y(v).toFixed(1)}`).join(""), hue = moves(c) < 0 ? "var(--bad)" : "var(--fill)"; return html(`<svg class="spark" viewBox="0 0 230 40" preserveAspectRatio="none" aria-hidden="true"><path d="${d}L230 40L0 40Z" fill="${hue}" opacity=".12"/><path d="${d}" fill="none" stroke="${hue}" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>`) }
+/** The latest minutes of a coin as small candles, with a dotted line at the price now. Empty until its candles are here. */
+const shapes = new Map(), SHOWN = 32;
+function spark(c) {
+  const all = (shapes.get(c.at)?.candles ?? []).slice(-SHOWN), low = Math.min(...all.map(b => b.low)), high = Math.max(...all.map(b => b.high)), y = v => high === low ? 28 : 53 - (v - low) / (high - low) * 50, wide = 230 / Math.max(all.length, 20);
+  const bars = all.map((b, i) => { const x = (i + .5) * wide, top = y(Math.max(b.open, b.close)), tall = Math.max(1.5, y(Math.min(b.open, b.close)) - top), hue = b.close < b.open ? "var(--down)" : "var(--up)"; return `<path d="M${x.toFixed(1)} ${y(b.high).toFixed(1)}V${y(b.low).toFixed(1)}" stroke="${hue}" vector-effect="non-scaling-stroke"/><rect x="${(x - wide * .34).toFixed(1)}" y="${top.toFixed(1)}" width="${(wide * .68).toFixed(1)}" height="${tall.toFixed(1)}" fill="${hue}"/>` }).join("");
+  const now = all.at(-1), line = now ? `<path d="M0 ${y(now.close).toFixed(1)}H230" stroke="${now.close < now.open ? "var(--down)" : "var(--up)"}" stroke-dasharray="1.5 3" opacity=".6" vector-effect="non-scaling-stroke"/>` : "";
+  const s = html(`<svg class="spark" viewBox="0 0 230 56" preserveAspectRatio="none" aria-hidden="true">${line}${bars}</svg>`); s.dataset.at = c.at; return s;
+}
+/** Gets the candles of the coins on show, and only of those that traded since the last time. */
+async function shape(list) {
+  const due = list.filter(c => { const s = shapes.get(c.at); return !s || s.trades < c.trades && !s.busy }); for (const c of due) shapes.set(c.at, { trades: -1, ...shapes.get(c.at), busy: true });
+  for (let i = 0; i < due.length; i += 20) { const part = due.slice(i, i + 20);
+    try { const { value } = await rpc("getMultipleAccounts", part.map(c => c.at), { encoding: "base64", commitment: "confirmed", dataSlice: { offset: 0, length: MINUTES } });
+      for (const [j, a] of value.entries()) { const c = a && read({ at: part[j].at, data: from64(a.data[0]) }); if (!c) continue; shapes.set(c.at, { trades: c.trades, candles: c.candles }); document.querySelector(`.spark[data-at="${c.at}"]`)?.replaceWith(spark(c)) }
+    } catch { /* The next look tries again. */ } finally { for (const c of part) { const s = shapes.get(c.at); if (s) s.busy = false } }
+  }
+}
 function card(c) {
   const m = moves(c), p = plate(c.mint); p.append(el("span", { className: `tag l${c.pool ? " pool" : ""}`, textContent: c.pool ? "Pool" : ago(c.made) }), el("span", { className: "tag r", textContent: `${sol(cap(c), cap(c) < 1e11 ? 2 : 0)} SOL` }), el("span", { className: "quickbuy", textContent: `Buy ${c.ticker}` }));
   return el("a", { className: "coin", href: where(c) }, p, el("div", { className: "in" }, el("div", { className: "name" }, el("b", { textContent: c.name }), el("small", { textContent: c.ticker }), el("em", { className: m < 0 ? "down" : "up", textContent: Math.abs(m) >= .05 ? sign(m) : "" })), spark(c), meter(c), el("div", { className: "ends" }, el("span", { textContent: raised(c) }), el("span", { textContent: `${c.trades} trade${c.trades === 1 ? "" : "s"}` }))));
@@ -56,7 +72,7 @@ async function gather() {
 let drawn = "";
 function board() {
   if (!loaded) return; const me = mine(), want = $("find").value.trim().toLowerCase(), list = coins.filter(c => (by !== "mine" || to58(c.maker) === me) && (!want || c.name.toLowerCase().includes(want) || c.ticker.toLowerCase().includes(want) || to58(c.mint).toLowerCase() === want)).sort(order[by]).slice(0, 80);
-  const now = by + want + list.map(c => `${c.at}${c.trades}`); if (now === drawn) return; drawn = now;
+  const now = by + want + list.map(c => `${c.at}${c.trades}`); shape(list); if (now === drawn) return; drawn = now;
   $("coins").replaceChildren(...list.length ? list.map(card) : [el("p", { className: "empty", textContent: want ? "No coin like that." : by === "mine" ? "You haven’t made one yet." : soon ? "The first coins show up here when it opens." : "No coins yet. Yours is the first." })]);
 }
 async function look() {
