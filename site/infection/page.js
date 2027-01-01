@@ -2,8 +2,8 @@
 import { candleChart } from "./candles.js";
 const $ = id => document.getElementById(id), el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e };
 const brief = a => `${a.slice(0, 4)}…${a.slice(-4)}`, tx = id => `https://explorer.solana.com/tx/${id}`, n = v => Math.round(v).toLocaleString("en-US"), calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-const data = await (await fetch("data.json", { cache: "no-cache" })).json(), picks = data.picks, sent = picks.filter(p => p.tx), bought = picks.filter(p => p.bought);
-$("s-picked").textContent = n(picks.length); $("s-sent").textContent = n(sent.length); $("s-bought").textContent = n(bought.length); $("s-rat").textContent = n(sent.reduce((t, p) => t + p.rat, 0));
+const data = await (await fetch("data.json", { cache: "no-cache" })).json(), picks = data.picks, sent = picks.filter(p => p.tx);
+$("s-picked").textContent = n(picks.length); $("s-sent").textContent = n(sent.length);
 
 // The table
 let filter = "all", words = "", most = 25; const hue = a => [...a].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
@@ -21,16 +21,24 @@ function table() {
 $("show").onclick = e => { const b = e.target.closest("button"); if (!b) return; filter = b.dataset.f; for (const x of $("show").children) x.setAttribute("aria-pressed", x === b); table() };
 $("find").oninput = e => { words = e.target.value.trim().toLowerCase(); table() }; $("more").onclick = () => { most += 50; table() }; table();
 
-// The candles
-const POOL = "4djZKv3F7VKvMV6zuv82s3oaK8FXC86Wan1MZPJFYu95", WAYS = { 900: "minute?aggregate=15", 3600: "hour?aggregate=1", 14400: "hour?aggregate=4", 86400: "day?aggregate=1" };
-const price = (v, step = v / 100) => `$${v.toFixed(Math.min(9, Math.max(2, 1 - Math.floor(Math.log10(Math.abs(step) || 1)))))}`, chart = candleChart($("plot"), { format: price, volume: v => `$${n(v)}` }); let step = 900, turn = 0;
+// The candles. One question gets ten days of quarters of an hour, and the chart makes the longer ones from it.
+const POOL = "4djZKv3F7VKvMV6zuv82s3oaK8FXC86Wan1MZPJFYu95", SUPPLY = 963_789_647, KEPT = "rat-candles";
+const short = (v, step = v / 100) => { const [d, u] = v >= 999_500 ? [1e6, "M"] : v >= 1000 ? [1e3, "K"] : [1, ""]; return `$${(v / d).toFixed(Math.min(2, Math.max(0, Math.ceil(-Math.log10(Math.abs(step / d) || 1)))))}${u}` }, chart = candleChart($("plot"), { format: short, volume: v => `$${n(v)}` }); let again = 0, drawn = false; chart.every(900);
+const show = list => { chart.set(list); drawn = true; $("wait").hidden = true; if (!market) $("now").textContent = `${short(list.at(-1).close)} market cap` };
 async function candles() {
-  const mine = ++turn; try {
-    const r = await fetch(`https://api.geckoterminal.com/api/v2/networks/solana/pools/${POOL}/ohlcv/${WAYS[step]}&limit=300`); if (!r.ok) throw Error(r.status); const list = (await r.json()).data.attributes.ohlcv_list.map(([time, open, high, low, close, volume]) => ({ time, open, high, low, close, volume })).sort((a, b) => a.time - b.time);
-    if (mine !== turn || !list.length) return; chart.every(step); chart.set(list); $("now").textContent = price(list.at(-1).close, list.at(-1).close / 10);
-  } catch { if (mine === turn && !$("now").textContent) $("now").textContent = "The price isn’t loading right now" }
+  clearTimeout(again); try {
+    const r = await fetch(`https://api.geckoterminal.com/api/v2/networks/solana/pools/${POOL}/ohlcv/minute?aggregate=15&limit=1000`); if (!r.ok) throw Error(r.status); const list = (await r.json()).data.attributes.ohlcv_list.map(([time, ...v]) => { const [open, high, low, close] = v.map(x => x * SUPPLY); return { time, open, high, low, close, volume: v[4] } }).sort((a, b) => a.time - b.time); if (!list.length) throw Error("empty");
+    show(list); try { localStorage.setItem(KEPT, JSON.stringify(list)) } catch { /* private mode */ }
+  } catch {
+    // The service allows few questions a minute. The candles from the last visit, or from when this page was published, fill in until it answers.
+    again = setTimeout(candles, 12000); if (drawn) return; let old = null; try { old = JSON.parse(localStorage.getItem(KEPT)) } catch { /* private mode */ } if (!old) try { old = await (await fetch("candles.json")).json() } catch { /* none */ }
+    if (drawn) return; if (old?.length) show(old); else $("wait").textContent = "The chart is busy. It will try again in a moment.";
+  }
 }
-$("steps").onclick = e => { const b = e.target.closest("button"); if (!b) return; step = Number(b.dataset.s); for (const x of $("steps").children) x.setAttribute("aria-pressed", x === b); candles() }; candles(); setInterval(() => { if (!document.hidden) candles() }, 60000);
+$("steps").onclick = e => { const b = e.target.closest("button"); if (!b) return; for (const x of $("steps").children) x.setAttribute("aria-pressed", x === b); chart.every(Number(b.dataset.s)) };
+let market = false;
+async function day() { try { const { pairs } = await (await fetch("https://api.dexscreener.com/latest/dex/tokens/3dCmpCZN7SZPenzih9JaR7x5kHJ8Qkmhndrm6zxYpump")).json(), sum = f => pairs.reduce((t, p) => t + (f(p) || 0), 0), main = pairs.find(p => p.pairAddress === POOL); $("s-volume").textContent = short(sum(p => p.volume?.h24)); $("s-trades").textContent = n(sum(p => (p.txns?.h24?.buys ?? 0) + (p.txns?.h24?.sells ?? 0))); if (main?.marketCap) { market = true; $("now").textContent = `${short(main.marketCap)} market cap` } } catch { /* the last numbers stay */ } }
+candles(); day(); setInterval(() => { if (!document.hidden) { candles(); day() } }, 60000);
 
 // The field: one dot for each holder that was read. A beam goes over it, the picked ones light up, and RAT flies to them.
 const canvas = $("stage").querySelector("canvas"), g = canvas.getContext("2d"), logo = new Image(); logo.src = "../logo.svg"; logo.onload = () => play(from);
