@@ -8,7 +8,7 @@ import {
 import { FailedTransactionMetadata, LiteSVM } from "litesvm";
 
 const SYSTEM = "11111111111111111111111111111111";
-const PLATFORM = process.env.PLATFORM ?? "5fE3kynUH3xSyAivBZeXbhkyKN2WJnYZtVzX8tiQKpT3";
+const PLATFORM = process.env.PLATFORM ?? "FeMvdbFxcuR77YFf4513acyG5ZkQifwSC4bZVjKVnKig";
 const svm = new LiteSVM();
 const program = (await generateKeyPairSigner()).address;
 svm.addProgramFromFile(program, "target/deploy/ratpad.so");

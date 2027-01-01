@@ -29,7 +29,7 @@ const WHY = { 13: "Type an amount first.", 14: "That’s more than there is.", 1
 const why = e => WHY[code(e)] ?? (poor(e) ? "Not enough SOL in your wallet for that." : e.message === "refused" ? "Solana refused that. Try again." : e.message);
 
 // ---- the board ----
-let coins = [], loaded = false, by = "trades", open = null, bag = 0n;
+let coins = [], loaded = false, soon = false, by = "trades", open = null, bag = 0n;
 const order = { trades: (a, b) => b.trades - a.trades || b.made - a.made, made: (a, b) => b.made - a.made, cap: (a, b) => cap(b) - cap(a), mine: (a, b) => b.made - a.made }, moves = c => (c.prices.at(-1) / c.prices[0] - 1) * 100, where = c => `#coin=${to58(c.mint)}`;
 function meter(c) { const d = el("div", { className: `meter${c.pool ? " pool" : ""}` }), i = el("i"); i.style.width = `${sold(c) * 100}%`; d.append(i); return d }
 const raised = c => c.pool ? "In its pool" : sold(c) < .0005 ? "Just started" : `${(sold(c) * 100).toFixed(sold(c) < .1 ? 1 : 0)}% sold`;
@@ -38,10 +38,16 @@ function card(c) {
   const m = moves(c), p = plate(c.mint); p.append(el("span", { className: `tag l${c.pool ? " pool" : ""}`, textContent: c.pool ? "Pool" : ago(c.made) }), el("span", { className: "tag r", textContent: `${sol(cap(c), cap(c) < 1e11 ? 2 : 0)} SOL` }), el("span", { className: "quickbuy", textContent: `Buy ${c.ticker}` }));
   return el("a", { className: "coin", href: where(c) }, p, el("div", { className: "in" }, el("div", { className: "name" }, el("b", { textContent: c.name }), el("small", { textContent: c.ticker }), el("em", { className: m < 0 ? "down" : "up", textContent: Math.abs(m) >= .05 ? sign(m) : "" })), spark(c), meter(c), el("div", { className: "ends" }, el("span", { textContent: raised(c) }), el("span", { textContent: `${c.trades} trade${c.trades === 1 ? "" : "s"}` }))));
 }
+/** Until the program is on Solana nobody can make a coin. The page looks again every few seconds, and opens by itself. */
+function opening(yes) {
+  soon = yes; drawn = ""; for (const b of [$("new"), $("new2")]) { b.disabled = yes; b.textContent = yes ? "Opening soon" : "Make a coin" }
+  $("where").textContent = yes ? "Opening on Solana mainnet soon" : MAIN ? "Real SOL. Experimental and not audited, so only use what you can lose" : "Play money on Solana’s test network";
+}
 /** The coins are numbered, so the page works out where they live. It shows the latest `MOST`. */
 const MOST = 300, homes = new Map();
 async function gather() {
-  const b = await account(BOARD), many = b ? new DataView(b.data.buffer, b.data.byteOffset).getUint32(1, true) : 0, ids = Array.from({ length: Math.min(MOST, many) }, (_, i) => many - 1 - i);
+  const b = await account(BOARD), none = !b && !await account(ID); if (none !== soon) opening(none);
+  const many = b ? new DataView(b.data.buffer, b.data.byteOffset).getUint32(1, true) : 0, ids = Array.from({ length: Math.min(MOST, many) }, (_, i) => many - 1 - i);
   const at = await Promise.all(ids.map(async n => { if (!homes.has(n)) homes.set(n, to58(await place(PROGRAM, n))); return homes.get(n) })), parts = []; for (let i = 0; i < at.length; i += 100) parts.push(at.slice(i, i + 100));
   return (await Promise.all(parts.map(async part => (await rpc("getMultipleAccounts", part, { encoding: "base64", commitment: "confirmed", dataSlice: { offset: 0, length: BRIEF } })).value.map((a, i) => a && { at: part[i], data: from64(a.data[0]) })))).flat().filter(Boolean);
 }
@@ -49,7 +55,7 @@ let drawn = "";
 function board() {
   if (!loaded) return; const me = mine(), want = $("find").value.trim().toLowerCase(), list = coins.filter(c => (by !== "mine" || to58(c.maker) === me) && (!want || c.name.toLowerCase().includes(want) || c.ticker.toLowerCase().includes(want) || to58(c.mint).toLowerCase() === want)).sort(order[by]).slice(0, 80);
   const now = by + want + list.map(c => `${c.at}${c.trades}`); if (now === drawn) return; drawn = now;
-  $("coins").replaceChildren(...list.length ? list.map(card) : [el("p", { className: "empty", textContent: want ? "No coin like that." : by === "mine" ? "You haven’t made one yet." : "No coins yet. Yours is the first." })]);
+  $("coins").replaceChildren(...list.length ? list.map(card) : [el("p", { className: "empty", textContent: want ? "No coin like that." : by === "mine" ? "You haven’t made one yet." : soon ? "The first coins show up here when it opens." : "No coins yet. Yours is the first." })]);
 }
 async function look() {
   const next = (await gather()).map(read).filter(c => c && !hidden.has(to58(c.mint)) && decent(c.name, c.ticker));
