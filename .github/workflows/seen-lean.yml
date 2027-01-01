@@ -2,12 +2,15 @@ name: seen in Lean
 on:
   push:
     paths: ['seen/lean/**', 'seen/say.sh', '.github/workflows/seen-lean.yml']
+concurrency:
+  group: seen-lean-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
   lean:
     runs-on: ubuntu-24.04
-    timeout-minutes: 180
+    timeout-minutes: 90
     defaults: { run: { working-directory: seen/lean, shell: bash } }
     steps:
       - uses: actions/checkout@v4

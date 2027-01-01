@@ -71,10 +71,13 @@ def bytes (a b i k : UInt64) : SolanaM Unit :=
 termination_by (k - i).toNat
 decreasing_by exact (nearer done).2
 
-/-- The `n` bytes at `a` and at `b` have to be the same: first the whole words, and then the last few bytes. -/
+/-- The `n` bytes at `a` and at `b` have to be the same: first the whole words, and then the last few bytes.
+More than 4 KB is refused. No transaction that carries a proposal is that long, and `--certify` has to know where the loop ends. -/
 @[inline] def same (a b n : UInt64) : SolanaM Unit := do
-  words a b 0 (n / 8)
-  bytes (a + n / 8 * 8) (b + n / 8 * 8) 0 (n % 8)
+  let k := n / 8
+  SolanaM.require (k ≤ 512) notWhatYouSaw
+  words a b 0 k
+  bytes (a + k * 8) (b + k * 8) 0 (n &&& 7)
 
 /-- `p` is the proposal and `c` what it does, as the runtime lays accounts out. `shown` are the `len` bytes that were signed. -/
 @[inline] def check (p c shown len : Ptr) : SolanaM Unit := do

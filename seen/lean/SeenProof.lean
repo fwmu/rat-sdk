@@ -96,13 +96,13 @@ theorem bytes_sound (a b k : UInt64) : ∀ (m : Nat) (i : UInt64) (s s' : SvmSta
 theorem same_sound {a b n : UInt64} {s s' : SvmState} (h : same a b n s = .ok () s') :
     s' = s ∧ ∀ i < n.toNat, s.mem (a + UInt64.ofNat i) = s.mem (b + UInt64.ofNat i) := by
   unfold same at h
-  simp only [bind_ok_iff] at h
-  obtain ⟨_, _, w, h⟩ := h
+  simp only [bind_ok_iff, require_ok_iff] at h
+  obtain ⟨_, _, ⟨_, rfl⟩, _, _, w, h⟩ := h
   obtain ⟨rfl, w⟩ := words_sound _ _ _ _ _ _ _ rfl w
   obtain ⟨rfl, t⟩ := bytes_sound _ _ _ _ _ _ _ rfl h
   refine ⟨rfl, fun i hi => ?_⟩
   have q : (n / 8).toNat = n.toNat / 8 := UInt64.toNat_div n 8
-  have r : (n % 8).toNat = n.toNat % 8 := UInt64.toNat_mod n 8
+  have r : (n &&& 7).toNat = n.toNat % 8 := by rw [UInt64.toNat_and]; exact Nat.and_two_pow_sub_one_eq_mod n.toNat 3
   by_cases early : i < 8 * (n.toNat / 8)
   · have e := bytes_of_word (w (i / 8) (Nat.zero_le _) (by omega)) (k := i % 8) (by omega)
     rw [further, further, show 8 * (i / 8) + i % 8 = i by omega] at e
