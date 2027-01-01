@@ -187,9 +187,16 @@ addEventListener("hashchange", () => route().catch(console.warn));
 
 // ---- the wallet ----
 const pill = $("pill"), menu = $("menu"), shut = () => { menu.hidden = true; pill.setAttribute("aria-expanded", false) };
-pill.onclick = () => { menu.hidden = !menu.hidden; pill.setAttribute("aria-expanded", !menu.hidden) }; addEventListener("pointerdown", e => { if (!$("wallet").contains(e.target)) shut() }); addEventListener("keydown", e => { if (e.key === "Escape") shut() });
+/** The wallet that's connected, and what to do with it. */
+function purseMenu() {
+  const at = mine(); if (!MAIN || !at) return;
+  const copy = el("button", { type: "button", textContent: "Copy address", onclick: () => copies(copy, at, "Copied") }), row = el("div", { className: "mine" }, el("small", { textContent: brief(at) }), el("strong", { textContent: `${sol(purse.has, 4)} SOL` }));
+  $("mine").replaceChildren(row, copy, el("a", { href: seen(at), target: "_blank", rel: "noopener", textContent: "See it on Explorer" }), el("button", { type: "button", textContent: "Use another wallet", onclick: () => { shut(); net.connect(true).catch(() => {}) } }), el("button", { type: "button", textContent: "Disconnect", onclick: () => { shut(); leave() } }));
+}
+let leave = () => {};
+pill.onclick = () => { if (MAIN && !mine()) return key().catch(() => {}); menu.hidden = !menu.hidden; pill.setAttribute("aria-expanded", !menu.hidden) }; addEventListener("pointerdown", e => { if (!$("wallet").contains(e.target)) shut() }); addEventListener("keydown", e => { if (e.key === "Escape") shut() });
 const pillSays = () => { const none = MAIN && !mine(); $("pill-sol").textContent = none ? "Connect" : sol(purse.has, 3); $("pill").lastChild.textContent = none ? "" : " SOL" };
-addEventListener("purse", () => { pillSays(); if (view) view.form.tell() });
+addEventListener("purse", () => { pillSays(); purseMenu(); if (view) view.form.tell() });
 
 // ---- a new coin ----
 let id = 0, first = 100_000_000;
@@ -212,7 +219,8 @@ $("form").onsubmit = async e => {
 // ---- on mainnet, with the visitor's own wallet ----
 if (MAIN) {
   const w = await import("./wallet.js"), box = $("pick"), list = $("wallets"); let wait = null;
-  const take = got => { net.wallet = got && { me: Uint8Array.from(got.account.publicKey), at: got.account.address, sign: tx => w.sign(got, tx) }; refill(); countRats(); if (open) { bag = 0n; fresh().catch(() => {}) } board() };
+  const take = got => { if (!got) { purse.has = 0; $("mine").replaceChildren() } net.wallet = got && { me: Uint8Array.from(got.account.publicKey), at: got.account.address, sign: tx => w.sign(got, tx) }; refill(); countRats(); if (open) { bag = 0n; fresh().catch(() => {}) } board() };
+  leave = () => { localStorage.removeItem("launch-wallet"); take(null) };
   const use = async (one, quiet) => { const got = await w.connect(one, quiet, take); localStorage.setItem("launch-wallet", one.name); take(got); return net.wallet };
   mainnet(CONFIG.ways, () => new Promise((yes, no) => {
     wait?.(Error("No wallet picked.")); wait = no; const found = w.wallets(); say($("pick-say"), found.length ? "" : "I can’t find a wallet in this browser. Install one and reload.");
