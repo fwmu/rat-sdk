@@ -2,27 +2,6 @@ name: widen
 on: { push: { branches: [widen-test] } }
 permissions: { contents: read }
 jobs:
-  compare:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    strategy: { fail-fast: false, matrix: { fix: [none, A, B] } }
-    steps:
-      - uses: actions/checkout@v4
-      - run: |
-          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
-          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
-          git clone -q --depth 1 https://github.com/aeyakovenko/lean-svm /tmp/l && cd /tmp/l && git log --oneline -1
-          git apply "$GITHUB_WORKSPACE/.github/widen/T.patch"
-          [ ${{ matrix.fix }} = none ] || git apply "$GITHUB_WORKSPACE/.github/widen/${{ matrix.fix }}.patch"
-          cp "$GITHUB_WORKSPACE/.github/widen/Say.lean" /tmp/Say.lean
-          # the file's own gate is taken out here, so that every case gets to speak
-          python3 - <<'P'
-          p='Examples/WalkSpillRegression.lean'; s=open(p).read(); i=s.index('run_cmd do'); open(p,'w').write(s[:i]+'end Examples.WalkSpillRegression\n')
-          P
-      - shell: bash {0}
-        run: |
-          cd /tmp/l; lake build Examples.WalkSpillRegression > /tmp/log 2>&1 || { echo "::notice::${{ matrix.fix }} BUILD FAILED $(grep -A8 'error' /tmp/log | head -c 1500 | tr '\n' ' ')"; exit 1; }
-          lake env lean /tmp/Say.lean > /tmp/say 2>&1; echo "::notice::${{ matrix.fix }} $(grep -A1 'SAY\|error' /tmp/say | head -c 2500 | tr '\n' ' ')"
   official:
     runs-on: ubuntu-24.04
     timeout-minutes: 180
@@ -33,6 +12,10 @@ jobs:
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
           git clone -q --depth 1 https://github.com/aeyakovenko/lean-svm /tmp/l && cd /tmp/l && git log --oneline -1
           git apply "$GITHUB_WORKSPACE/.github/widen/T.patch" "$GITHUB_WORKSPACE/.github/widen/B.patch"
+      - name: the Solana tools that its last step needs
+        run: |
+          mkdir -p "$HOME/.cache/solana/v1.58/platform-tools" && curl -sSfL --retry 3 https://github.com/anza-xyz/platform-tools/releases/download/v1.58/platform-tools-linux-x86_64.tar.bz2 | tar -xj -C "$HOME/.cache/solana/v1.58/platform-tools"
+          "$HOME/.cache/solana/v1.58/platform-tools/rust/bin/rustc" --version
       - name: the new cases
         shell: bash {0}
         run: |
@@ -42,4 +25,4 @@ jobs:
         shell: bash {0}
         run: |
           cd /tmp/l; bash scripts/build-and-test.sh > /tmp/log 2>&1; ok=$?
-          echo "::notice::build-and-test.sh: exit $ok | $(grep '^===' /tmp/log | tail -1) | $(tail -4 /tmp/log | tr '\n' ' ' | head -c 900) $(grep -i 'error\|FAIL' /tmp/log | head -5 | tr '\n' ' ' | head -c 1200)"; exit $ok
+          echo "::notice::build-and-test.sh: exit $ok | $(grep '^===' /tmp/log | tail -1) | $(tail -6 /tmp/log | tr '\n' ' ' | head -c 900) $(grep -i 'error\|FAIL' /tmp/log | head -5 | tr '\n' ' ' | head -c 1200)"; exit $ok
