@@ -1,7 +1,7 @@
 name: seen in Lean
 on:
   push:
-    paths: ['seen/lean/**']
+    paths: ['seen/lean/**', 'seen/say.sh', '.github/workflows/seen-lean.yml']
 permissions:
   contents: read
 jobs:
