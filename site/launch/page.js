@@ -201,7 +201,7 @@ const pillSays = () => { const none = MAIN && !mine(); $("pill-sol").textContent
 addEventListener("purse", () => { pillSays(); purseMenu(); if (view) view.form.tell() });
 
 // ---- a new coin ----
-let id = 0, first = 100_000_000, mineOwn = null, given = false;
+let id = 0, mineOwn = null, given = false;
 /** Shows the visitor's own picture in the form, or the rat again. */
 async function wear(file) {
   const out = $("make-say"); say(out, ""); let got = null;
@@ -216,14 +216,26 @@ $("upload").onclick = () => $("file").click(); $("file").onchange = () => $("fil
 for (const t of ["dragover", "drop"]) $("make").addEventListener(t, e => { e.preventDefault(); if (t === "drop" && MAIN && e.dataTransfer.files[0]) wear(e.dataTransfer.files[0]) });
 $("make").addEventListener("paste", e => { const f = [...e.clipboardData.files].find(f => f.type.startsWith("image/")); if (f && MAIN) { e.preventDefault(); wear(f) } }); $("upload").hidden = !MAIN;
 async function shuffle() { id = crypto.getRandomValues(new Uint32Array(1))[0]; const k = await key(), mint = await own(PROGRAM, text("mint"), k.me, number(id, 4)), f = $("face"); f.style.setProperty("--h", hueOf(mint)); f.firstElementChild.replaceWith(html(rat(mint, 100, true))); f.classList.remove("new"); void f.offsetWidth; f.classList.add("new") }
-const start = async () => { if (MAIN && !mine()) try { await key() } catch { return } $("make").showModal(); $("cost").textContent = `Making it takes about ${sol(MAKING, 3)} ${MAIN ? "" : "test "}SOL, which Solana keeps for storing the coin.`; say($("make-say"), ""); shuffle(); $("name").focus() }; $("new").onclick = $("new2").onclick = start; $("shut").onclick = () => $("make").close(); $("shuffle").onclick = () => mineOwn ? wear(null) : shuffle(); $("make").onclick = e => { if (e.target === $("make")) $("make").close() };
-picks($("first"), b => { first = +b.dataset.n }); $("ticker").oninput = () => { $("ticker").value = $("ticker").value.toUpperCase().replace(/[^A-Z0-9]/g, "") };
+const start = async () => { if (MAIN && !mine()) try { await key() } catch { return } $("make").showModal(); firstSays(); $("cost").textContent = `Making it takes about ${sol(MAKING, 3)} ${MAIN ? "" : "test "}SOL, which Solana keeps for storing the coin.`; say($("make-say"), ""); shuffle(); $("name").focus() }; $("new").onclick = $("new2").onclick = start; $("shut").onclick = () => $("make").close(); $("shuffle").onclick = () => mineOwn ? wear(null) : shuffle(); $("make").onclick = e => { if (e.target === $("make")) $("make").close() };
+/** What the maker buys along with the coin: { lamports, tokens }. Nothing if the box is empty or 0, and null if it isn't an amount. */
+function firstBuy() {
+  const t = $("first").value.trim().replace(",", "."); if (!/^\d*\.?\d*$/.test(t) || t === "." || +t > 1e6) return null;
+  const all = START_TOKENS - END, fresh = { sol: START_SOL, tokens: START_TOKENS, pool: false }, most = cost(fresh, all), lamports = BigInt(Math.round(+t * 1e9)); if (!lamports) return { lamports: 0, tokens: 0n };
+  if (lamports >= most) return { lamports: Number(most), tokens: all, full: true };
+  const tokens = tokensFor(fresh, lamports); return tokens > 0n ? { lamports: Number(lamports), tokens } : { lamports: 0, tokens: 0n };
+}
+function firstSays() {
+  const f = firstBuy(), t = $("first-say"); t.textContent = !f ? "Type an amount, like 0.25" : !f.tokens ? "Leave it empty to buy none" : `${f.full ? `That’s all of them, for ${sol(f.lamports, 2)} SOL. ` : ""}You get ${many(f.tokens)}, ${(Number(f.tokens * 1_000_000n / 10n ** 15n) / 1e4).toLocaleString("en-US", { maximumFractionDigits: 2 })}% of the coin`;
+  $("first").setAttribute("aria-invalid", !f);
+}
+$("first").oninput = firstSays; $("ticker").oninput = () => { $("ticker").value = $("ticker").value.toUpperCase().replace(/[^A-Z0-9]/g, "") };
 $("form").onsubmit = async e => {
   e.preventDefault(); const name = $("name").value.trim().replace(/\s+/g, " "), ticker = $("ticker").value, out = $("make-say"), go = $("form").querySelector(".go");
   if (!name) return $("name").focus(); if (!ticker) return $("ticker").focus(); if (!/^[A-Za-z0-9][A-Za-z0-9 ]{0,23}$/.test(name)) return say(out, WHY[16], true); if (!decent(name, ticker)) return say(out, "Pick another name. That one hurts people.", true);
+  const buy = firstBuy(); if (!buy) return $("first").focus(); const first = buy.lamports, tokens = buy.tokens;
   go.disabled = $("shuffle").disabled = $("upload").disabled = true; go.classList.add("work"); say(out, "");
   try {
-    const k = await key(), n = number(id, 4), m = await own(PROGRAM, text("mint"), k.me, n), b = await account(BOARD), many = b ? new DataView(b.data.buffer, b.data.byteOffset).getUint32(1, true) : 0, [c, v, at] = await Promise.all([place(PROGRAM, many), own(PROGRAM, text("vault"), m), wallet(k.me, m)]), tokens = first ? tokensFor({ sol: START_SOL, tokens: START_TOKENS, pool: false }, BigInt(first)) : 0n;
+    const k = await key(), n = number(id, 4), m = await own(PROGRAM, text("mint"), k.me, n), b = await account(BOARD), many = b ? new DataView(b.data.buffer, b.data.byteOffset).getUint32(1, true) : 0, [c, v, at] = await Promise.all([place(PROGRAM, many), own(PROGRAM, text("vault"), m), wallet(k.me, m)]);
     await need(k, MAKING + (first ? first + RENT : 0) + 400_000, w => say(out, w)); say(out, "");
     const list = [{ program: PROGRAM, accounts: [W(k.me), W(m), W(c), W(v), W(from58(BOARD)), R(TOKEN), R(SYSTEM)], data: [0, ...n, ...words(name, 24), ...words(ticker, 8)] }];
     if (first) list.push({ program: ASSOCIATED, accounts: [W(k.me), W(at), R(k.me), R(m), R(SYSTEM), R(TOKEN)], data: [1] }, { program: PROGRAM, accounts: [W(k.me), W(c), R(m), W(v), W(at), R(TOKEN), R(SYSTEM)], data: [1, ...pad(tokens), ...pad(first)] }, collect(to58(c)));
