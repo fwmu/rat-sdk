@@ -4,6 +4,7 @@
 import Seen
 import LeanSVM.Verify.Specs
 import LeanSVM.Verify.HandlerCpiWriteback
+import LeanSVM.Verify.InputCpiSpecs
 
 open LeanSVM LeanSVM.Verify
 
@@ -52,7 +53,9 @@ theorem same_sound : ∀ (m : Nat) (a b n : UInt64) (s s' : SvmState), n.toNat =
       simp only [↓reduceDIte, Pure.pure, SolanaM.pure, SvmStep.ok.injEq, true_and] at h
       exact ⟨h.symm, fun i hi => absurd hi (by simp)⟩
     · by_cases eight : 8 ≤ n
-      · simp only [dif_neg zero, dif_pos eight, Bind.bind, SolanaM.bind, rawLoadU64] at h
+      · simp only [dif_neg zero, dif_pos eight] at h
+        replace h := of_inputAddr_bind (of_inputAddr_bind h)
+        simp only [Bind.bind, SolanaM.bind, rawLoadU64] at h
         by_cases eq : s.readU64 (a + (n - 8)) = s.readU64 (b + (n - 8))
         · simp only [eq, bne_self_eq_false, Bool.false_eq_true, ↓reduceIte] at h
           have lt := less (k := 8) (by decide) eight
@@ -65,7 +68,9 @@ theorem same_sound : ∀ (m : Nat) (a b n : UInt64) (s s' : SvmState), n.toNat =
             rw [step_on a (n - 8) i (by omega), step_on b (n - 8) i (by omega)]
             exact bytes_of_word eq (by omega)
         · simp [bne_iff_ne.mpr eq, Pure.pure, SolanaM.pure] at h
-      · simp only [dif_neg zero, dif_neg eight, Bind.bind, SolanaM.bind, rawLoadU8] at h
+      · simp only [dif_neg zero, dif_neg eight] at h
+        replace h := of_inputAddr_bind (of_inputAddr_bind h)
+        simp only [Bind.bind, SolanaM.bind, rawLoadU8] at h
         by_cases eq : s.readU8 (a + (n - 1)) = s.readU8 (b + (n - 1))
         · simp only [eq, bne_self_eq_false, Bool.false_eq_true, ↓reduceIte] at h
           have one := one_le zero
@@ -108,4 +113,23 @@ theorem check_sound {p c shown len : Ptr} {s s' : SvmState} (h : check p c shown
   simp only [beq_iff_eq, decide_eq_true_eq] at l
   exact ⟨rfl, o1, o2, by simpa using k1, by simpa using k2, by simpa using m, by simpa using e, l, by rw [← l]; exact bytes⟩
 
+/-- **The whole program.** `accs` are the accounts that the runtime hands over, and `len` is the length of the instruction's data.
+If `Seen` lets a transaction go on, there are two accounts, and the second one holds exactly the bytes that were signed. -/
+theorem seen_sound {input : Ptr} {s s' : SvmState} {accs : List SerializedAccSpec} {len : UInt64}
+    (valid : ValidSerializedInput s input accs len) (h : entrypoint input s = .ok () s') :
+    s' = s ∧ accs.length = 2 ∧
+      OnlyWhatWasShown s (accPtr input accs 0) (accPtr input accs 1) (afterAccsPtr input accs + 8) len := by
+  unfold entrypoint at h
+  simp only [bind_ok_iff, require_ok_iff, rawLoadU64_ok_iff] at h
+  obtain ⟨n, _, ⟨rfl, rfl⟩, _, _, ⟨few, rfl⟩, ⟨p, c, shown, pid⟩, _, parsed, h⟩ := h
+  obtain ⟨rfl, two, rfl, rfl, rfl, rfl, _, _⟩ := valid.parseStrict2_ok parsed
+  obtain ⟨rfl, all⟩ := check_sound h
+  refine ⟨rfl, ?_, all⟩
+  have few := UInt64.le_iff_toNat_le.mp (of_decide_eq_true few)
+  rw [valid.numAccsEq, UInt64.toNat_ofNat', Nat.mod_eq_of_lt valid.lenLt64] at few
+  have : (2 : UInt64).toNat = 2 := rfl
+  omega
+
 end Seen
+
+#print axioms Seen.seen_sound

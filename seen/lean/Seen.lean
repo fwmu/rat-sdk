@@ -41,17 +41,22 @@ theorem one_le {n : UInt64} (h : ¬ n = 0) : (1 : UInt64) ≤ n := by
   exact UInt64.le_iff_toNat_le.mpr (by show 1 ≤ n.toNat; omega)
 
 /-- Whether the `n` bytes at `a` and at `b` are the same. From the end, eight at a time, and the last few one by one.
-(From the end, because `--certify` gives up on a loop that moves a pointer through an account: its range grows by eight a turn.) -/
+(From the end, because `--certify` gives up on a loop that moves a pointer through an account: its range grows by eight a turn.
+`inputAddr` is for the certificate too: it shows that the loop reads the transaction's input and nothing else.) -/
 def same (a b n : UInt64) : SolanaM Bool :=
   if zero : n = 0 then pure true
   else if eight : 8 ≤ n then do
-    let x ← rawLoadU64 (a + (n - 8))
-    let y ← rawLoadU64 (b + (n - 8))
+    let p ← inputAddr (a + (n - 8)) 8
+    let q ← inputAddr (b + (n - 8)) 8
+    let x ← rawLoadU64 p
+    let y ← rawLoadU64 q
     if x != y then return false
     same a b (n - 8)
   else do
-    let x ← rawLoadU8 (a + (n - 1))
-    let y ← rawLoadU8 (b + (n - 1))
+    let p ← inputAddr (a + (n - 1)) 1
+    let q ← inputAddr (b + (n - 1)) 1
+    let x ← rawLoadU8 p
+    let y ← rawLoadU8 q
     if x != y then return false
     same a b (n - 1)
 termination_by n.toNat
@@ -82,16 +87,11 @@ decreasing_by
   let seen ← same (c + 88) shown cLen
   SolanaM.require seen notWhatYouSaw
 
+/-- Exactly two accounts, and neither is a copy of an earlier one. -/
 def entrypoint (input : Ptr) : SolanaM Unit := do
   let n ← rawLoadU64 input
-  SolanaM.require (n ≥ 2) Err.notEnoughAccountKeys
   SolanaM.require (n ≤ 2) Err.notEnoughAccountKeys
-  let p := Input.firstAccount input
-  let c ← AccountView.nextCursor p
-  let data ← AccountView.nextCursor c
-  AccountView.requireNonDup p
-  AccountView.requireNonDup c
-  let len ← rawLoadU64 data
-  check p c (data + 8) len
+  let (p, c, shown, _) ← Input.parseStrict2 input
+  check p c shown.ptr shown.len
 
 end Seen
