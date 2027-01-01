@@ -1,0 +1,6 @@
+{
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --test test.mjs" },
+  "devDependencies": { "@solana/kit": "^8.6.0", "litesvm": "^1.6.5" }
+}

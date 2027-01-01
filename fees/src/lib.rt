@@ -1,0 +1,158 @@
+//! Shares the SOL that arrives among the people who hold a coin. Nobody hands their coins over: it only looks at their accounts.
+//! The longer a wallet has held without sending any away, the more it counts. Anyone may make it look again at anyone,
+//! so a wallet that has sold stops counting as soon as someone notices. Nobody can change a pot or take from it.
+#![dialect(Rust)]
+#![targets("x86_64-linux")]
+pub mod rules;
+
+use rat_sdk::{instructions, pda, refuse, same, state, state::State, system, sysvar, tokens, Account, Address, Args, Input, U64};
+use rules::{earned, share, since, FINE, TOO_BIG};
+
+pub const NOT_SIGNED: u64 = 11;
+pub const WRONG_ACCOUNT: u64 = 12;
+
+state! {
+    /// Its address comes from "pot", the coin and the cap. SOL that is sent there is shared.
+    pub struct Pot = 1 {
+        mint: Address,
+        /// The most coins of one wallet that count, in the coin's smallest unit.
+        cap: U64,
+        /// All shares together.
+        shares: U64,
+        /// What the SOL in here already belongs to. Anything above this and the rent is new.
+        promised: U64,
+        counter: [u8; 16],
+    }
+}
+
+state! {
+    /// Its address comes from "holder", the pot and the token account.
+    pub struct Holder = 2 {
+        owner: Address,
+        pot: Address,
+        coins: Address,
+        /// What was in the token account the last time that someone looked.
+        before: U64,
+        since: U64,
+        share: U64,
+        seen: [u8; 16],
+        /// Earned, but too little for the owner's wallet to exist with.
+        waiting: U64,
+    }
+}
+
+instructions! {
+    0 => open,
+    1 => join,
+    2 => look,
+    3 => leave,
+}
+
+/// Makes a pot for a coin. Anyone can, and nobody owns it.
+/// accounts: [payer: signer mut, pot: mut, mint, token, system]
+/// data: [cap: u64]
+fn open(input: Input<5>) -> Result<(), u64> {
+    let [mut payer, mut pot, mint, token, _system] = input.accounts;
+    let mut args = Args::new(input.data);
+    let cap = args.u64()?;
+    args.end()?;
+    tokens::program(&token)?.coin(&mint)?;
+    // The most that all shares can come to has to fit: 10 billion whole coins for 60 days is far below it.
+    if cap > 10_000_000_000_000_000 { return Err(refuse(TOO_BIG)); }
+    let (m, c) = (*mint.key(), cap.to_le_bytes());
+    let (address, bump) = pda::find(&[b"pot", &m, &c], input.program)?;
+    if !same(pot.key(), &address) { return Err(refuse(WRONG_ACCOUNT)); }
+    system::create(&mut payer, &mut pot, Pot::SPACE, input.program, &[&[b"pot", &m, &c, &[bump]]])?;
+    pot.store(input.program, Pot { mint: m, cap: U64::new(cap), shares: U64::new(0), promised: U64::new(0), counter: [0; 16] })
+}
+
+/// A holder signs up with their token account. They have to sign, which a market's own account does not do.
+/// accounts: [owner: signer mut, pot, holder: mut, coins, token, system]
+/// data: []
+fn join(input: Input<6>) -> Result<(), u64> {
+    let [mut owner, pot, mut holder, coins, token, _system] = input.accounts;
+    Args::new(input.data).end()?;
+    if !owner.is_signer() { return Err(refuse(NOT_SIGNED)); }
+    let p = *pot.load::<Pot>(input.program)?;
+    let (o, t, c) = (*owner.key(), *pot.key(), *coins.key());
+    let now = sysvar::clock().time as u64;
+    let has = {
+        let h = tokens::program(&token)?.holding(&coins)?;
+        if !same(h.mint, &p.mint) || !same(h.authority, &o) { return Err(refuse(WRONG_ACCOUNT)); }
+        h.amount
+    };
+    let (address, bump) = pda::find(&[b"holder", &t, &c], input.program)?;
+    if !same(holder.key(), &address) { return Err(refuse(WRONG_ACCOUNT)); }
+    system::create(&mut owner, &mut holder, Holder::SPACE, input.program, &[&[b"holder", &t, &c, &[bump]]])?;
+    holder.store(input.program, Holder {
+        owner: o, pot: t, coins: c, before: U64::new(has), since: U64::new(now),
+        share: U64::new(0), seen: p.counter, waiting: U64::new(0),
+    })
+}
+
+/// Looks at a holder's coins, pays what they have earned and counts their share again. Anyone can call it for anyone.
+/// accounts: [pot: mut, holder: mut, coins, owner: mut, token]
+/// data: []
+fn look(input: Input<5>) -> Result<(), u64> {
+    let [mut pot, mut holder, coins, mut owner, token] = input.accounts;
+    Args::new(input.data).end()?;
+    settle(&mut pot, &mut holder, &coins, &mut owner, &token, input.program, false)
+}
+
+/// The same, and then the holder leaves and gets their rent back.
+/// accounts: [pot: mut, holder: mut, coins, owner: signer mut, token]
+/// data: []
+fn leave(input: Input<5>) -> Result<(), u64> {
+    let [mut pot, mut holder, coins, mut owner, token] = input.accounts;
+    Args::new(input.data).end()?;
+    if !owner.is_signer() { return Err(refuse(NOT_SIGNED)); }
+    settle(&mut pot, &mut holder, &coins, &mut owner, &token, input.program, true)?;
+    holder.close(&mut owner);
+    Ok(())
+}
+
+#[inline(always)]
+fn settle(pot: &mut Account, holder: &mut Account, coins: &Account, owner: &mut Account, token: &Account, program: &Address, leaves: bool) -> Result<(), u64> {
+    let big = || refuse(TOO_BIG);
+    let (mut p, mut h) = (*pot.load::<Pot>(program)?, *holder.load::<Holder>(program)?);
+    if !same(pot.key(), &h.pot) || !same(coins.key(), &h.coins) || !same(owner.key(), &h.owner) { return Err(refuse(WRONG_ACCOUNT)); }
+    // A token account that is closed, frozen or someone else's by now holds nothing that counts.
+    let has = match tokens::program(token)?.holding(coins) {
+        Ok(c) if same(c.mint, &p.mint) && same(c.authority, &h.owner) => c.amount,
+        _ => 0,
+    };
+    // What has arrived since the last time goes to all shares there are. Without any, it waits.
+    let (shares, mut promised) = (p.shares.get(), p.promised.get());
+    let mut counter = u128::from_le_bytes(p.counter);
+    let new = pot.lamports().checked_sub(sysvar::rent(Pot::SPACE)?).and_then(|n| n.checked_sub(promised)).ok_or_else(big)?;
+    if shares > 0 {
+        counter = counter.checked_add(new as u128 * FINE / shares as u128).ok_or_else(big)?;
+        promised += new;
+    }
+    let (before, old) = (h.before.get(), h.share.get());
+    let (pay, back) = earned(old, u128::from_le_bytes(h.seen), counter, before, has).ok_or_else(big)?;
+    promised = promised.checked_sub(back).ok_or_else(big)?;
+
+    let now = sysvar::clock().time as u64;
+    let from = since(before, has, h.since.get(), now);
+    let fresh = if leaves { 0 } else { share(has, p.cap.get(), now - from) };
+    p.shares.set(shares.checked_sub(old).and_then(|n| n.checked_add(fresh)).ok_or_else(big)?);
+
+    let mut due = h.waiting.get().checked_add(pay).ok_or_else(big)?;
+    if leaves || owner.lamports() >= sysvar::rent(0)? || due >= sysvar::rent(0)? {
+        promised = promised.checked_sub(due).ok_or_else(big)?;
+        pot.set_lamports(pot.lamports().checked_sub(due).ok_or_else(big)?);
+        owner.set_lamports(owner.lamports().checked_add(due).ok_or_else(big)?);
+        due = 0;
+    }
+    p.promised.set(promised);
+    p.counter = counter.to_le_bytes();
+    h.before.set(has);
+    h.since.set(from);
+    h.share.set(fresh);
+    h.seen = p.counter;
+    h.waiting.set(due);
+    *pot.load_mut::<Pot>(program)? = p;
+    *holder.load_mut::<Holder>(program)? = h;
+    Ok(())
+}
