@@ -125,6 +125,11 @@ input::placeholder, textarea::placeholder { color: var(--soft); opacity: 1 }
 <span><b>Play it on a real Game Boy</b><small>For a flash cartridge or any emulator. Your key is inside, so don’t share the file.</small></span>
 <span class="act main">Download ROM</span>
 </a>
+<div class="rom" id="wire" hidden>
+<svg class="cart" viewBox="0 0 48 52" aria-hidden="true"><path d="M4 18h14v16H4zM30 18h14v16H30zM18 23h3M18 29h3M27 23h3M27 29h3M11 34v6a5 5 0 0 0 5 5h16a5 5 0 0 0 5-5v-6"/></svg>
+<span><b>Connect a real one</b><small>With a link cable and a Raspberry Pi Pico. <a href="https://github.com/fwmu/gameboy-signer/tree/main/pico">How to build it</a>. Nobody has tried it on a real Game Boy yet.</small></span>
+<button type="button" class="act main" id="plug">Connect</button>
+</div>
 <p class="fine">It’s an experiment: nobody has audited it, and it hasn’t run on a real Game Boy yet. Only put in what you can afford to lose.</p>
 </div>
 </div>

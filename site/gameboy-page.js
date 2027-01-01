@@ -1,4 +1,5 @@
 import { gameboy } from "./gb.js";
+import { Cable } from "./cable.js";
 
 if (top !== self) { document.body.textContent = "Open this page by itself."; throw new Error("framed") }
 
@@ -117,6 +118,7 @@ $("send").onsubmit = async e => {
     waiting = { on, message, checker, last: value.lastValidBlockHeight };
     start(message, at.line);
     say("Check it on the Game Boy, then press Start.");
+    if (cable) { const w = waiting; wire = wire.then(() => overCable(w)) }
   } catch (e) { wrong(e) } finally { $("go").disabled = false }
 };
 $("max").onclick = async () => {
@@ -128,11 +130,15 @@ function wrong(e) {
   if (/rent/i.test(e.message)) return say("Solana wants at least 0.00089 SOL in every address that has any. Send more to a new address, or use Max to empty yours.", true);
   console.error(e); say(`It didn’t work: ${e.message}`, true);
 }
-/** The Game Boy has signed. Sends it, if it is what we asked for and the signature is right. */
-async function signed() {
+/** The Game Boy on this page has signed. */
+function signed() {
+  const [low, high] = machine.read(at.mlen, 2);
+  if (!same(machine.read(at.msg, low + high * 256), waiting.message)) { waiting = null; return }
+  deliver(machine.read(at.sig, 64));
+}
+/** Sends what we asked for, if the signature is right. */
+async function deliver(sig) {
   const { on, message, checker, last } = waiting; waiting = null;
-  const [low, high] = machine.read(at.mlen, 2), sig = machine.read(at.sig, 64);
-  if (!same(machine.read(at.msg, low + high * 256), message)) return;
   const id = to58(sig), link = `https://explorer.solana.com/tx/${id}${NETS[on].link}`;
   $("go").disabled = $("max").disabled = true;
   try {
@@ -237,6 +243,38 @@ $("load").onclick = () => {
 };
 $("vote").onclick = () => { waiting = null; start(null, 4); say("You’re voting in a Squads multisig. Press A to see what the proposal does.") };
 $("scam").onclick = () => { waiting = null; start(null, 2); say("“Claim FREE airdrop!” Press A to see what it really does.") };
+
+// ---- a real Game Boy, over its link cable ----
+let cable = null, wire = Promise.resolve();
+const pause = ms => new Promise(r => setTimeout(r, ms));
+$("wire").hidden = !navigator.serial;
+$("plug").onclick = async () => {
+  let port;
+  try { port = await navigator.serial.requestPort() } catch { return }   // closed without a choice
+  try {
+    await port.open({ baudRate: 115200 });
+    const c = new Cable(port); await c.hello(); cable = c;
+    port.addEventListener("disconnect", () => { cable = null; $("plug").textContent = "Connect"; $("plug").disabled = false; say("The cable is gone.", true) });
+    $("plug").textContent = "Connected"; $("plug").disabled = true;
+    say("Connected. Now choose what to send. Your Game Boy needs the ROM from this page.");
+  } catch (e) { port.close().catch(() => {}); wrong(e) }
+};
+/** Gives `w` to the real Game Boy, and sends it once that has signed. Stops when something else is waiting. */
+async function overCable(w) {
+  const mine = () => cable && waiting === w;
+  try {
+    for (let first = true; mine(); first = false) {
+      try { await cable.send(w.message); break } catch (e) {
+        if (!/didn’t get it/.test(e.message)) throw e;
+        if (first && mine()) say("On your Game Boy, pick “From the link cable”.");
+        await pause(1000);
+      }
+    }
+    if (mine()) say("Check it on your Game Boy, then press Start there.");
+    const until = Date.now() + 180000, sig = mine() && await cable.signature(() => mine() && Date.now() < until);
+    if (sig && mine()) await deliver(sig);
+  } catch (e) { cable = null; $("plug").textContent = "Connect"; $("plug").disabled = false; wrong(e) }
+}
 
 // ---- the tabs ----
 const tabs = [...document.querySelectorAll("[role=tab]")];

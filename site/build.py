@@ -377,7 +377,7 @@ if wasm.exists():
 (out / "gameboy").mkdir()
 (out / "gameboy" / "index.html").write_text((here / "gameboy.html").read_text().replace("{{STYLE}}", style))
 shutil.copy(here / "gameboy-page.js", out / "gameboy" / "page.js")
-for f in ("gb.js", "signer.gb", "signer.json", "card.png"):
+for f in ("gb.js", "cable.js", "signer.gb", "signer.json", "card.png"):
     shutil.copy(here / "gameboy" / f, out / "gameboy" / f)
 
 # Seen: what a multisig proposal really does.
