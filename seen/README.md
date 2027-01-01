@@ -13,7 +13,9 @@ chain is any different, the whole transaction fails, and there is no vote. It ho
 - An account that comes from a lookup table is in the proposal as a number. The screen has to say so.
 - Nobody has audited it, and it isn't deployed yet.
 
-`npm test` tries it in LiteSVM, with one changed byte at every place of a proposal. The vote in there is a stand-in, not the real Squads program yet.
+`npm test` tries it in LiteSVM, with one changed byte at every place of a proposal. `real.test.js` does it with the real Squads program from
+mainnet: a screen shows a friend's address, and the proposal pays a thief. Without the check Squads counts the vote, and with it there is none.
+The check adds 323 compute units to a vote.
 
 The idea of checking a proposal's content in the same transaction as the vote is also in
 [squads-cs-poc](https://github.com/tiago18c/squads-cs-poc) by Tiago Carvalho, which sends the whole content and not its hash. This code is our own.
