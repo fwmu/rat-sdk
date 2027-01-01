@@ -1,0 +1,102 @@
+//! The prices of launch.ratsdk.fun on mainnet. Rattle proves each `ensures` below, for every possible input.
+//! The lines with `#[total]`, `requires` and `ensures` are for Rattle. The rest is what runs on Solana.
+//!
+//! The price follows a constant product, `sol * tokens`. A coin starts on a curve, whose first SOL isn't really there.
+//! When the curve has sold its share, the SOL that came in and the tokens that are left become a pool at the same price.
+//! The pool belongs to nobody, so nobody can take it away. All rounding goes against the trader.
+
+/// Every coin has a billion tokens with six decimals.
+pub const SUPPLY: u64 = 1_000_000_000_000_000;
+/// Where the curve starts: 30 SOL.
+pub const START_SOL: u64 = 30_000_000_000;
+pub const START_TOKENS: u64 = 1_073_000_000_000_000;
+/// Where the curve ends, after 793.1 million have sold, and the tokens that the pool starts with.
+pub const END_TOKENS: u64 = 279_900_000_000_000;
+pub const POOL_TOKENS: u64 = 206_900_000_000_000;
+/// The pool always keeps this many: a million.
+pub const LEAST_TOKENS: u64 = 1_000_000_000_000;
+
+pub const NOT_SIGNED: u64 = 10;
+pub const NOT_MAKER: u64 = 11;
+pub const WRONG_ACCOUNT: u64 = 12;
+pub const BAD_NUMBER: u64 = 13;
+pub const TOO_MUCH: u64 = 14;
+pub const BAD_PRICE: u64 = 15;
+pub const BAD_NAME: u64 = 16;
+
+/// What a trade does: the new `sol` and `tokens`, the SOL that goes in or out, and the fee, which is taken twice:
+/// once for whoever made the coin, and once for the launchpad.
+pub struct Trade {
+    pub sol: u64,
+    pub tokens: u64,
+    pub moved: u64,
+    pub fee: u64,
+}
+
+/// `a * b / d`, rounded down.
+#[inline(always)]
+#[total]
+pub fn mul_div(a: u64, b: u64, d: u64) -> u64
+    requires { (a < 2 ^ 50) × (b < 2 ^ 50) × (10 ^ 12 ≤ d) }
+    ensures exact { result ≡ a * b / d }
+    ensures small { result < 2 ^ 61 }
+{
+    let wide = a as u128 * b as u128 / d as u128;
+    wide as u64
+}
+
+/// A coin never holds this much SOL: it's more than a million.
+const MOST_SOL: u64 = 1 << 50;
+
+/// One percent, rounded up.
+#[inline(always)]
+#[total]
+fn fee(amount: u64) -> u64
+    ensures { (amount ≤ 100 * result) × (100 * result < amount + 100) }
+{
+    amount / 100 + (amount % 100 != 0) as u64
+}
+
+/// Buys exactly `amount` tokens for at most `most` lamports, with both fees on top of the price.
+#[inline(always)]
+#[total]
+pub fn buy(pool: bool, sol: u64, tokens: u64, amount: u64, most: u64) -> Result<Trade, u64>
+    ensures moved { (t : _) → result ≡ Ok t → (t.sol ≡ sol + t.moved) × (t.tokens + amount ≡ tokens) }
+    ensures keeps { (t : _) → result ≡ Ok t → sol * tokens ≤ t.sol * t.tokens }
+    ensures limit { (t : _) → result ≡ Ok t → t.moved + t.fee + t.fee ≤ most }
+{
+    let end = if pool { LEAST_TOKENS } else { END_TOKENS };
+    if amount == 0 { return Err(BAD_NUMBER); }
+    if tokens > START_TOKENS || tokens < end || sol >= MOST_SOL { return Err(TOO_MUCH); }
+    if amount > tokens - end { return Err(TOO_MUCH); }
+    let left = tokens - amount;
+    let cost = mul_div(amount, sol, left) + 1;
+    if sol + cost >= MOST_SOL { return Err(TOO_MUCH); }
+    let fee = fee(cost);
+    if cost + fee + fee > most { return Err(BAD_PRICE); }
+    Ok(Trade { sol: sol + cost, tokens: left, moved: cost, fee })
+}
+
+/// Sells exactly `amount` tokens for at least `least` lamports, after both fees.
+#[inline(always)]
+#[total]
+pub fn sell(pool: bool, sol: u64, tokens: u64, amount: u64, least: u64) -> Result<Trade, u64>
+    ensures moved { (t : _) → result ≡ Ok t → (t.sol + t.moved ≡ sol) × (t.tokens ≡ tokens + amount) }
+    ensures keeps { (t : _) → result ≡ Ok t → sol * tokens ≤ t.sol * t.tokens }
+    ensures limit { (t : _) → result ≡ Ok t → least + t.fee + t.fee ≤ t.moved }
+    ensures backed { (t : _) → result ≡ Ok t → pool ≡ false → 30000000000 ≤ t.sol }
+{
+    // On the curve, the first SOL isn't really there, and no more can come back than it has sold.
+    let floor = if pool { 0 } else { START_SOL };
+    let full = if pool { SUPPLY } else { START_TOKENS };
+    if amount == 0 { return Err(BAD_NUMBER); }
+    if tokens < LEAST_TOKENS || tokens > full || amount > full - tokens { return Err(TOO_MUCH); }
+    if sol >= MOST_SOL { return Err(TOO_MUCH); }
+    let tokens = tokens + amount;
+    let paid = mul_div(amount, sol, tokens);
+    if sol < floor || paid > sol - floor { return Err(TOO_MUCH); }
+    let fee = fee(paid);
+    // For a few lamports the fees are all of it.
+    if fee + fee > paid || paid - fee - fee < least { return Err(BAD_PRICE); }
+    Ok(Trade { sol: sol - paid, tokens, moved: paid, fee })
+}

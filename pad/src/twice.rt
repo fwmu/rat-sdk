@@ -1,0 +1,47 @@
+//! One call where the same account is listed twice, which `rat_sdk::cpi::invoke` can't do.
+use core::marker::PhantomData;
+use rat_sdk::{cpi::Meta, Account, Address};
+
+#[repr(C)]
+struct Instruction<'a> {
+    program: *const Address,
+    accounts: *const Meta<'a>,
+    accounts_len: u64,
+    data: *const u8,
+    data_len: u64,
+}
+
+/// How Solana wants an account described.
+#[repr(C)]
+struct Info<'a> {
+    key: *const Address,
+    lamports: *const u64,
+    data_len: u64,
+    data: *const u8,
+    owner: *const Address,
+    rent_epoch: u64,
+    /// Signer, writable and executable. The runtime takes what the callee may do from `Meta`.
+    flags: u64,
+    _account: PhantomData<&'a Account>,
+}
+
+fn info(a: &Account) -> Info<'_> {
+    // In an account's header its lamports come right after its owner, which come after its key.
+    let (key, owner) = (a.key() as *const Address, a.owner() as *const Address);
+    Info { key, lamports: owner.wrapping_add(1) as *const u64, data_len: a.data().len() as u64, data: a.data().as_ptr(), owner, rent_epoch: 0, flags: 0, _account: PhantomData }
+}
+
+#[allow(improper_ctypes)]
+unsafe extern "C" {
+    fn sol_invoke_signed_c(i: *const Instruction, a: *const Info, n: u64, s: *const &[&[u8]], sn: u64) -> u64;
+}
+
+/// Calls `program` with `a` to write to, `b`, `a` again, and `b` as the one that signs.
+pub fn invoke(program: &Address, a: &mut Account, b: &mut Account, data: &[u8], signers: &[&[&[u8]]]) -> Result<(), u64> {
+    let metas = [Meta::new(a, true, false), Meta::new(b, false, false), Meta::new(a, false, false), Meta::new(b, false, true)];
+    let infos = [info(a), info(b)];
+    let call = Instruction { program, accounts: metas.as_ptr(), accounts_len: 4, data: data.as_ptr(), data_len: data.len() as u64 };
+    // It returns only if the callee succeeded.
+    unsafe { sol_invoke_signed_c(&call, infos.as_ptr(), 2, signers.as_ptr(), signers.len() as u64) };
+    Ok(())
+}

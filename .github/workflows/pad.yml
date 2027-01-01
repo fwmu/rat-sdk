@@ -1,0 +1,55 @@
+name: launch.ratsdk.fun
+on:
+  push:
+    paths: ['pad/**', 'sdk/**', 'rat-build/**', 'starter/template/prove.sh', '.github/workflows/pad.yml']
+permissions:
+  contents: read
+jobs:
+  program:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cache/solana
+            ~/.local/share/solana
+          key: run-3.0.13-1.59-${{ hashFiles('run/Cargo.lock') }}
+      - run: |
+          [ -x ~/.local/share/solana/install/active_release/bin/cargo-build-sbf ] ||
+            sh -c "$(curl -sSfL https://release.anza.xyz/v3.0.13/install)"
+          echo "$HOME/.local/share/solana/install/active_release/bin" >> "$GITHUB_PATH"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Build it
+        run: cd pad && cargo build-sbf --arch v3 --tools-version v1.59 -- --locked && ls -l target/deploy/*.so && sha256sum target/deploy/*.so
+      - name: Run its tests
+        run: cd pad && npm install --no-audit --no-fund && npm test
+  rules:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: bazel-contrib/setup-bazel@0.15.0
+        with: { bazelisk-cache: true }
+      - name: Prove its rules
+        run: cp starter/template/prove.sh pad/ && cd pad && bash prove.sh || { grep -vE '^(INFO|Loading|Analyzing)' .rattle/log.txt | head -150; exit 1; }
+      - name: Broken rules must not prove
+        shell: bash
+        run: |
+          cd pad && cp src/rules.rt /tmp/right
+          broken() {
+            cp /tmp/right src/rules.rt && sed -i "$1" src/rules.rt
+            ! cmp -s /tmp/right src/rules.rt || { echo "::error::the edit did nothing: $1"; exit 1; }
+            if ./prove.sh > /tmp/out 2>&1; then echo "::error::it proved: $1"; exit 1; fi
+            grep -q "goal" /tmp/out || { tail -20 /tmp/out; echo "::error::refused for another reason: $1"; exit 1; }
+            echo "refused: $1"
+          }
+          broken 's/sol, left) + 1;/sol, left);/'
+          broken 's/mul_div(amount, sol, tokens);/mul_div(amount, sol, tokens) + 1;/'
+          broken 's/if pool { 0 } else { START_SOL }/0/'
+          broken 's/cost + fee + fee > most/cost + fee > most/'
+          broken 's/paid - fee - fee < least/paid - fee < least/'

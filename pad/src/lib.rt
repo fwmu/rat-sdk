@@ -1,0 +1,302 @@
+//! The launchpad of launch.ratsdk.fun. Anyone makes a coin with one transaction, and it trades at once. When the curve has sold out, it becomes a pool that nobody can empty.
+//! Each trade pays two fees of one percent: one to whoever made the coin, and one to the launchpad.
+#![dialect(Rust)]
+#![targets("x86_64-linux")]
+mod rules;
+mod twice;
+
+use rat_sdk::{address, cpi::invoke, instructions, part, pda, refuse, same, state, state::State, system, sysvar, tokens, Account, Address, Args, Input, U32, U64};
+use rules::*;
+use tokens::TOKEN_2022;
+
+/// Who gets the launchpad's one percent.
+const PLATFORM: Address = address("5fE3kynUH3xSyAivBZeXbhkyKN2WJnYZtVzX8tiQKpT3");
+/// How many of the last prices a coin remembers, for its small chart on the board.
+const PRICES: usize = 24;
+/// How many minutes with trades it remembers, for its big one.
+const CANDLES: usize = 96;
+
+part! {
+    /// One minute of trading. It opens where the one before it closed. Minutes without a trade have none.
+    pub struct Candle {
+        /// Minutes since 1970.
+        minute: U32,
+        high: U32,
+        low: U32,
+        close: U32,
+        /// The SOL that changed hands, in units of 1,000 lamports.
+        volume: U32,
+    }
+}
+
+state! {
+    /// Its address comes from "coin" and its number. It holds the SOL.
+    pub struct Coin = 1 {
+        maker: Address,
+        mint: Address,
+        vault: Address,
+        number: U32,
+        bump: [u8; 1],
+        /// 1 once the curve has sold out.
+        pool: [u8; 1],
+        /// Letters, digits and spaces, then zeros.
+        name: [u8; 24],
+        ticker: [u8; 8],
+        made: U64,
+        sol: U64,
+        tokens: U64,
+        /// The fees that the maker hasn't taken yet.
+        fees: U64,
+        /// The fees that the launchpad hasn't got yet.
+        owed: U64,
+        trades: U32,
+        /// What a billion tokens cost after each trade, in units of 100,000 lamports. The newest is at `trades % PRICES`.
+        prices: [U32; PRICES],
+        /// The newest candle is at `minutes % CANDLES`.
+        minutes: U32,
+        candles: [Candle; CANDLES],
+    }
+}
+
+state! {
+    /// How many coins there are. Its address comes from "board". The coins are numbered from 0, so a page can find them all.
+    pub struct Board = 2 {
+        coins: U32,
+    }
+}
+
+instructions! {
+    0 => make,
+    1 => buy_some,
+    2 => sell_some,
+    3 => take,
+    4 => collect,
+}
+
+/// `text` has to start with a letter or digit, and be zeros after its end. Gives its length.
+fn plain(text: &[u8], ticker: bool) -> Result<usize, u64> {
+    let mut long = 0;
+    let mut before = b' ';
+    for (i, &c) in text.iter().enumerate() {
+        if c == 0 { continue; }
+        let ok = c.is_ascii_uppercase() || c.is_ascii_digit() || (!ticker && (c.is_ascii_lowercase() || (c == b' ' && before != b' ')));
+        if long != i || !ok { return Err(refuse(BAD_NAME)); }
+        before = c;
+        long = i + 1;
+    }
+    if long == 0 { return Err(refuse(BAD_NAME)); }
+    Ok(long)
+}
+
+/// What a billion tokens cost now, in units of 100,000 lamports, up to 429,496 SOL.
+fn price(sol: u64, tokens: u64) -> u32 {
+    (sol as u128 * 10_000_000_000 / tokens as u128).min(u32::MAX as u128) as u32
+}
+
+const PAGE: &[u8; 28] = b"https://launch.ratsdk.fun/c/";
+/// The mint before it has a name: a mint, and a pointer that says that the name is in there too.
+const BARE: u64 = 234;
+/// What the name adds, besides the name and the ticker: a header, two addresses, four lengths and the link.
+const NAMED: u64 = 4 + 64 + 16 + 28 + 64;
+
+/// Writes the coin's name into its mint, where wallets look for it. `page` is a link with the mint's address in hex.
+fn write_name(mint: &mut Account, coin: &mut Account, name: &[u8], ticker: &[u8], signs: &[&[u8]]) -> Result<(), u64> {
+    let key = *mint.key();
+    let mut data = [0u8; 8 + 4 + 24 + 4 + 8 + 4 + 28 + 64];
+    data[..8].copy_from_slice(&[210, 225, 30, 162, 88, 184, 77, 141]);
+    let mut at = 8;
+    let mut add = |bytes: &[u8]| {
+        data[at..at + bytes.len()].copy_from_slice(bytes);
+        at += bytes.len();
+    };
+    add(&(name.len() as u32).to_le_bytes());
+    add(name);
+    add(&(ticker.len() as u32).to_le_bytes());
+    add(ticker);
+    add(&92u32.to_le_bytes());
+    add(PAGE);
+    for b in key {
+        let hex = b"0123456789abcdef";
+        add(&[hex[(b >> 4) as usize], hex[(b & 15) as usize]]);
+    }
+    let long = at;
+    // The mint, who may change the name, the mint again, and who may make tokens. This program never changes a name.
+    twice::invoke(&TOKEN_2022, mint, coin, &data[..long], &[signs])
+}
+
+/// Makes a coin, and all its tokens. `id` is a number that this maker hasn't used yet.
+/// accounts: [maker: signer mut, mint: mut, coin: mut, vault: mut, board: mut, token_2022, system]
+/// data: [id: u32, name: 24 bytes, ticker: 8 bytes]
+fn make(input: Input<7>) -> Result<(), u64> {
+    let [mut maker, mut mint, mut coin, mut vault, mut board, token, _system] = input.accounts;
+    let mut args = Args::new(input.data);
+    let id = *args.bytes::<4>()?;
+    let name = *args.bytes::<24>()?;
+    let ticker = *args.bytes::<8>()?;
+    args.end()?;
+    if !maker.is_signer() { return Err(refuse(NOT_SIGNED)); }
+    if !same(token.key(), &TOKEN_2022) { return Err(refuse(WRONG_ACCOUNT)); }
+    let token = tokens::program(&token)?;
+    let (name_long, ticker_long) = (plain(&name, false)?, plain(&ticker, true)?);
+    let (who, program) = (*maker.key(), input.program);
+
+    let (board_key, board_bump) = pda::find(&[b"board"], program)?;
+    if !same(board.key(), &board_key) { return Err(refuse(WRONG_ACCOUNT)); }
+    if board.data().is_empty() {
+        system::create(&mut maker, &mut board, Board::SPACE, program, &[&[b"board", &[board_bump]]])?;
+        board.store(program, Board { coins: U32::new(0) })?;
+    }
+    let all = board.load_mut::<Board>(program)?;
+    let number = all.coins.get();
+    all.coins.set(number.checked_add(1).ok_or_else(|| refuse(TOO_MUCH))?);
+
+    let number = number.to_le_bytes();
+    let (mint_key, mint_bump) = pda::find(&[b"mint", &who, &id], program)?;
+    let (coin_key, coin_bump) = pda::find(&[b"coin", &number], program)?;
+    let (vault_key, vault_bump) = pda::find(&[b"vault", &mint_key], program)?;
+    if !same(mint.key(), &mint_key) || !same(coin.key(), &coin_key) || !same(vault.key(), &vault_key) { return Err(refuse(WRONG_ACCOUNT)); }
+    let coin_bump = [coin_bump];
+    let signs: [&[u8]; 3] = [b"coin", &number, &coin_bump];
+
+    // The token program makes the mint longer when it gets its name, so the rent for that has to be there already.
+    let rent = sysvar::rent(BARE + NAMED + (name_long + ticker_long) as u64)?;
+    system::create_account(&mut maker, &mut mint, rent, BARE, &TOKEN_2022, &[&[b"mint", &who, &id, &[mint_bump]]])?;
+    system::create(&mut maker, &mut vault, rat_sdk::token::ACCOUNT_SPACE, &TOKEN_2022, &[&[b"vault", &mint_key, &[vault_bump]]])?;
+    system::create(&mut maker, &mut coin, Coin::SPACE, program, &[&signs])?;
+    // Its name is in the mint itself, and nobody can point it somewhere else.
+    let mut pointer = [0u8; 66];
+    pointer[0] = 39;
+    pointer[34..].copy_from_slice(&mint_key);
+    invoke(&TOKEN_2022, [&mut mint], [(true, false)], &pointer, &[])?;
+    token.initialize_mint(&mut mint, 6, &coin_key)?;
+    write_name(&mut mint, &mut coin, &name[..name_long], &ticker[..ticker_long], &signs)?;
+    token.initialize_account(&mut vault, &mut mint, &coin_key)?;
+    token.mint_to(&mut mint, &mut vault, &mut coin, SUPPLY, &[&signs])?;
+    token.end_minting(&mut mint, &mut coin, &[&signs])?;
+
+    let now = sysvar::clock().time as u64;
+    let first = U32::new(price(START_SOL, START_TOKENS));
+    let c = coin.start::<Coin>(program)?;
+    c.maker = who;
+    c.mint = mint_key;
+    c.vault = vault_key;
+    c.number.set(u32::from_le_bytes(number));
+    c.bump = coin_bump;
+    c.name = name;
+    c.ticker = ticker;
+    c.made.set(now);
+    c.sol.set(START_SOL);
+    c.tokens.set(START_TOKENS);
+    c.prices[0] = first;
+    c.candles[0] = Candle { minute: U32::new((now / 60) as u32), high: first, low: first, close: first, volume: U32::new(0) };
+    Ok(())
+}
+
+/// Writes down a trade: the fees, the price, and the candle of this minute.
+fn remember(c: &mut Coin, t: &Trade) {
+    c.sol.set(t.sol);
+    c.tokens.set(t.tokens);
+    c.fees.set(c.fees.get() + t.fee);
+    c.owed.set(c.owed.get() + t.fee);
+    let now = price(t.sol, t.tokens);
+    let n = c.trades.get().wrapping_add(1);
+    c.trades.set(n);
+    c.prices[n as usize % PRICES].set(now);
+
+    let minute = (sysvar::clock().time as u64 / 60) as u32;
+    let volume = (t.moved / 1000).min(u32::MAX as u64) as u32;
+    let at = c.minutes.get();
+    let last = &mut c.candles[at as usize % CANDLES];
+    // The clock can step back a little, and then the trade belongs to the newest candle.
+    if minute <= last.minute.get() {
+        last.high.set(last.high.get().max(now));
+        last.low.set(last.low.get().min(now));
+        last.close.set(now);
+        last.volume.set(last.volume.get().saturating_add(volume));
+    } else {
+        let open = last.close.get();
+        let next = at.wrapping_add(1);
+        c.minutes.set(next);
+        c.candles[next as usize % CANDLES] =
+            Candle { minute: U32::new(minute), high: U32::new(open.max(now)), low: U32::new(open.min(now)), close: U32::new(now), volume: U32::new(volume) };
+    }
+}
+
+/// Buys tokens. `to` is a token account for this coin.
+/// accounts: [user: signer mut, coin: mut, mint, vault: mut, to: mut, token_2022, system]
+/// data: [tokens: u64, most: u64]
+fn buy_some(input: Input<7>) -> Result<(), u64> {
+    let [mut user, mut coin, mut mint, mut vault, mut to, token, _system] = input.accounts;
+    let mut args = Args::new(input.data);
+    let (amount, most) = (args.u64()?, args.u64()?);
+    args.end()?;
+    if !user.is_signer() { return Err(refuse(NOT_SIGNED)); }
+    let c = coin.load_mut::<Coin>(input.program)?;
+    if !same(&c.vault, vault.key()) || !same(&c.mint, mint.key()) || !same(token.key(), &TOKEN_2022) { return Err(refuse(WRONG_ACCOUNT)); }
+    let t = buy(c.pool[0] == 1, c.sol.get(), c.tokens.get(), amount, most).map_err(refuse)?;
+    remember(c, &t);
+    if c.pool[0] == 0 && t.tokens == END_TOKENS {
+        // The price stays where it is. From here on, the SOL is all really there.
+        c.pool = [1];
+        c.sol.set(t.sol - START_SOL);
+        c.tokens.set(POOL_TOKENS);
+    }
+    let (number, bump) = (c.number.get().to_le_bytes(), c.bump);
+    system::transfer(&mut user, &mut coin, t.moved + t.fee + t.fee)?;
+    tokens::program(&token)?.transfer(&mut vault, &mut mint, &mut to, &mut coin, amount, &[&[b"coin", &number, &bump]])
+}
+
+/// Sells tokens. The token program checks that `from` is the user's, and of this coin.
+/// accounts: [user: signer mut, coin: mut, mint, vault: mut, from: mut, token_2022]
+/// data: [tokens: u64, least: u64]
+fn sell_some(input: Input<6>) -> Result<(), u64> {
+    let [mut user, mut coin, mut mint, mut vault, mut from, token] = input.accounts;
+    let mut args = Args::new(input.data);
+    let (amount, least) = (args.u64()?, args.u64()?);
+    args.end()?;
+    if !user.is_signer() { return Err(refuse(NOT_SIGNED)); }
+    let c = coin.load_mut::<Coin>(input.program)?;
+    if !same(&c.vault, vault.key()) || !same(&c.mint, mint.key()) || !same(token.key(), &TOKEN_2022) { return Err(refuse(WRONG_ACCOUNT)); }
+    let t = sell(c.pool[0] == 1, c.sol.get(), c.tokens.get(), amount, least).map_err(refuse)?;
+    remember(c, &t);
+    tokens::program(&token)?.transfer(&mut from, &mut mint, &mut vault, &mut user, amount, &[])?;
+    pay(&mut coin, &mut user, t.moved - t.fee - t.fee)
+}
+
+/// Gives the maker their fees.
+/// accounts: [maker: signer mut, coin: mut]
+/// data: []
+fn take(input: Input<2>) -> Result<(), u64> {
+    let [mut maker, mut coin] = input.accounts;
+    Args::new(input.data).end()?;
+    if !maker.is_signer() { return Err(refuse(NOT_SIGNED)); }
+    let c = coin.load_mut::<Coin>(input.program)?;
+    if !same(&c.maker, maker.key()) { return Err(refuse(NOT_MAKER)); }
+    let fees = c.fees.get();
+    c.fees.set(0);
+    pay(&mut coin, &mut maker, fees)
+}
+
+/// Gives the launchpad its fees. Anyone may send this, and the page adds it to each trade.
+/// While the wallet has too little SOL to exist, the fees wait here, so that they never stop a trade.
+/// accounts: [platform: mut, coin: mut]
+/// data: []
+fn collect(input: Input<2>) -> Result<(), u64> {
+    let [mut platform, mut coin] = input.accounts;
+    Args::new(input.data).end()?;
+    if !same(platform.key(), &PLATFORM) { return Err(refuse(WRONG_ACCOUNT)); }
+    let has = platform.lamports();
+    let c = coin.load_mut::<Coin>(input.program)?;
+    let owed = c.owed.get();
+    if has + owed < sysvar::rent(0)? { return Ok(()); }
+    c.owed.set(0);
+    pay(&mut coin, &mut platform, owed)
+}
+
+/// The coin's account belongs to this program, so it can move its lamports itself.
+fn pay(from: &mut Account, to: &mut Account, lamports: u64) -> Result<(), u64> {
+    let (left, more) = (from.lamports().checked_sub(lamports), to.lamports().checked_add(lamports));
+    from.set_lamports(left.ok_or_else(|| refuse(TOO_MUCH))?);
+    to.set_lamports(more.ok_or_else(|| refuse(TOO_MUCH))?);
+    Ok(())
+}
