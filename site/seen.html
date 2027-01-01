@@ -66,7 +66,7 @@ footer { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-top: 90px; paddin
 <div class="two"><div class="box"><small>What your screen shows</small><strong>Send 5 SOL</strong><p>to <span class="who">a friend</span></p></div><div class="box"><small>What the proposal does</small><strong>Send 5 SOL</strong><p>to <span class="who thief">a thief</span></p></div></div>
 <div class="vote"><button type="button" class="b" id="plain">Approve it</button><button type="button" class="b go" id="checked">Approve it with Seen</button></div>
 <p id="then" role="status"></p>
-<p class="note">This is an animation. <a href="https://github.com/fwmu/rat-sdk/blob/main/seen/real.test.js">The test behind it</a> does the same with the Squads program from mainnet.</p>
+<p class="note">This is an animation. <a href="https://github.com/fwmu/rat-sdk/blob/main/seen/real.test.js">The test behind it</a> does the same with the Squads program from mainnet. On devnet: <a href="https://explorer.solana.com/tx/BH67V7aqSwfEZyFGvgcFYpPJQoRd8ggREYbWUSEq2eMqiPKRaGqyiLgWR5ggaFDrprTmoDEpToTn5Yt7JaERvzy?cluster=devnet">the refused vote</a> and <a href="https://explorer.solana.com/tx/5jR2EKnWzdYqecMgVEGgpUyW7i62d9QhFif46n1Moo6PdGMuK9kfxq1rGMFmXgzEKzx5Caeuwjq78EuJeKv1B9dM?cluster=devnet">the one that counts</a>.</p>
 
 <h2>How Seen stops it</h2>
 <div class="how"><div><h3>You sign what you saw</h3><p>Your signing device puts the proposal that it showed you into the same transaction as your approval.</p></div><div><h3>Solana compares</h3><p>Seen is a small program. It reads the real proposal on chain and compares every byte.</p></div><div><h3>No match, no vote</h3><p>If one byte differs, the whole transaction fails, and your approval with it.</p></div></div>
@@ -75,6 +75,10 @@ footer { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-top: 90px; paddin
 <p class="lead">Seen is written in Lean, and Lean checked both proofs.</p>
 <div class="how"><div><h3>The program</h3><p>If it lets a vote through, the proposal on chain is, byte for byte, the one in your transaction. Whatever anyone sends it.</p></div><div><h3>The compiled file</h3><p>Its 2,528 bytes do what the program does. If the program says no, the file never says yes.</p></div><div><h3>Taken on trust</h3><p>Lean itself, and lean-svm’s model of how Solana runs a program. And your device has to show you what it signs.</p></div></div>
 <p class="note after"><a href="https://github.com/fwmu/rat-sdk/blob/main/seen/lean/SeenProof.lean">Read the proof</a>. Compiled with <a href="https://github.com/aeyakovenko/lean-svm">lean-svm</a>. The same file <a href="https://explorer.solana.com/address/A6zkTwVGEXBqKLJujrPyKfkMkrjnuNSTEPzuQxAJwBqv?cluster=devnet">is on devnet</a>.</p>
+
+<h2>Try to break it</h2>
+<p class="lead">Get a vote past Seen on devnet with one byte that differs from the proposal on chain. <a href="https://github.com/fwmu/rat-sdk/blob/main/seen/devnet.js">This script</a> sets up a multisig and a first try.</p>
+<p class="note after">Did it work? <a href="https://github.com/fwmu/rat-sdk/issues/new">Open an issue</a> with the transaction. We’ll fix it and credit you. There is no prize for this one.</p>
 
 <h2>What it doesn’t do</h2>
 <ul class="plain"><li>The reader above is free to use today. Seen itself isn’t part of Squads’ app. It’s a test, and nobody has audited it.</li><li>It only helps if the device that signs also reads the proposal by itself. A hacked computer can’t check itself.</li><li>It can’t tell a good proposal from a bad one. It makes sure that you vote for the one you read.</li><li>It reads version 4 of Squads, and no batches yet.</li></ul>

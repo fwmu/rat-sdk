@@ -39,5 +39,9 @@ device that only sees the transaction can't read the proposal in it. The proof o
 `npm test` tries to cheat both, with one changed byte at every place of a proposal. `real.test.js` does it with the real Squads program from
 mainnet: a screen shows a friend's address, and the proposal pays a thief. Without the check Squads counts the vote, and with it there is none.
 
+`node devnet.js KEYFILE` does it on devnet, with the real Squads and the Seen that is deployed there. It makes a multisig, a proposal, [a vote that is refused](https://explorer.solana.com/tx/BH67V7aqSwfEZyFGvgcFYpPJQoRd8ggREYbWUSEq2eMqiPKRaGqyiLgWR5ggaFDrprTmoDEpToTn5Yt7JaERvzy?cluster=devnet)
+and [one that counts](https://explorer.solana.com/tx/5jR2EKnWzdYqecMgVEGgpUyW7i62d9QhFif46n1Moo6PdGMuK9kfxq1rGMFmXgzEKzx5Caeuwjq78EuJeKv1B9dM?cluster=devnet). In that one the check took 597 compute units, and the vote 8,622. If you get a vote past it with a
+byte that differs, please open an issue with the transaction.
+
 The idea of checking a proposal's content in the same transaction as the vote is also in
 [squads-cs-poc](https://github.com/tiago18c/squads-cs-poc) by Tiago Carvalho, which sends the whole content too. This code is our own.
