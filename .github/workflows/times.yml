@@ -1,14 +1,14 @@
-name: kinds
-on: { push: { branches: [jit-kinds] } }
+name: times
+on: { push: { branches: [jit-times] } }
 permissions: { contents: read }
 jobs:
   x86:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
-    strategy: { fail-fast: false, matrix: { m: [1, 2] } }
+    strategy: { fail-fast: false, matrix: { m: [1, 2, 3, 4] } }
     steps:
       - uses: actions/checkout@v4
-      - name: sizes
+      - name: times
         shell: bash {0}
         run: |
           say() { echo "::$1::$(head -c 3600 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"; }
@@ -35,9 +35,9 @@ jobs:
           bad=0
           for v in base; do
             [ $v = pr ] && git checkout -q p414 || git checkout -q $(git merge-base origin/main p414)
-            cp $GITHUB_WORKSPACE/kinds.rs tests/kinds.rs
-            PROGRAMS=/tmp/p CARGO_TARGET_DIR=/tmp/t-$v cargo test --release --test kinds -- --nocapture > /tmp/out 2>&1; r=$?
+            cp $GITHUB_WORKSPACE/times.rs tests/times.rs
+            PROGRAMS=/tmp/p CARGO_TARGET_DIR=/tmp/t-$v cargo test --release --test times -- --nocapture > /tmp/out 2>&1; r=$?
             { echo "$v $(git rev-parse --short HEAD) exit $r"; grep '^R \|panicked' /tmp/out; } | say notice
-            [ $r = 0 ] || { tail -30 /tmp/out | say error; bad=1; }; rm -f tests/kinds.rs
+            [ $r = 0 ] || { tail -30 /tmp/out | say error; bad=1; }; rm -f tests/times.rs
           done
           exit $bad
