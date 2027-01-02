@@ -1,0 +1,43 @@
+name: kinds
+on: { push: { branches: [jit-kinds] } }
+permissions: { contents: read }
+jobs:
+  x86:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy: { fail-fast: false, matrix: { m: [1, 2] } }
+    steps:
+      - uses: actions/checkout@v4
+      - name: sizes
+        shell: bash {0}
+        run: |
+          say() { echo "::$1::$(head -c 3600 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"; }
+          mkdir -p /tmp/p; for n in vault_rat; do curl -sSfL https://ratsdk.fun/programs/$n.so -o /tmp/p/ours_$n.so; done
+          python3 -I - <<'P'
+          import json,base64,hashlib,urllib.request as u
+          def acc(k):
+              r=u.Request('https://api.mainnet-beta.solana.com',json.dumps({"jsonrpc":"2.0","id":1,"method":"getAccountInfo","params":[k,{"encoding":"base64"}]}).encode(),{'content-type':'application/json','user-agent':'test'})
+              return base64.b64decode(json.load(u.urlopen(r,timeout=60))['result']['value']['data'][0])
+          A='123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz'
+          def b58(b):
+              n=int.from_bytes(b,'big'); s=''
+              while n: n,r=divmod(n,58); s=A[r]+s
+              return '1'*(len(b)-len(b.lstrip(b'\0')))+s
+          for n,k in [('token','TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA'),('token2022','TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb'),('squads','SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf')]:
+              try:
+                  d=acc(k)
+                  if d[:4]!=b'\x7fELF': d=acc(b58(d[4:36]))[45:]
+                  open(f'/tmp/p/main_{n}.so','wb').write(d); print(n,len(d),hashlib.sha256(d).hexdigest()[:16])
+              except Exception as e: print('::warning::',n,e)
+          P
+          lscpu | grep 'Model name' | say notice; ls -l /tmp/p
+          git clone -q https://github.com/anza-xyz/sbpf /tmp/s && cd /tmp/s && git fetch -q origin pull/414/head:p414
+          bad=0
+          for v in base; do
+            [ $v = pr ] && git checkout -q p414 || git checkout -q $(git merge-base origin/main p414)
+            cp $GITHUB_WORKSPACE/kinds.rs tests/kinds.rs
+            PROGRAMS=/tmp/p CARGO_TARGET_DIR=/tmp/t-$v cargo test --release --test kinds -- --nocapture > /tmp/out 2>&1; r=$?
+            { echo "$v $(git rev-parse --short HEAD) exit $r"; grep '^R \|panicked' /tmp/out; } | say notice
+            [ $r = 0 ] || { tail -30 /tmp/out | say error; bad=1; }; rm -f tests/kinds.rs
+          done
+          exit $bad
