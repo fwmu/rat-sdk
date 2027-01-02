@@ -1,6 +1,6 @@
 // A table of how many bytes of x86 each sBPF opcode becomes on average, from real programs, and how well it predicts a program that is not in the table.
 use solana_sbpf::{declare_builtin_function, elf::Executable, program::{BuiltinFunctionDefinition, BuiltinProgram}, test_utils::TestContextObject, verifier::RequisiteVerifier, vm::{Config, ContextObject}};
-use std::{collections::BTreeMap, sync::Arc};
+use std::{collections::BTreeMap, convert::TryInto, sync::Arc};
 type E = Executable<TestContextObject>;
 declare_builtin_function!(Stub, fn rust(vm: &mut TestContextObject, _a: u64, _b: u64, _c: u64, _d: u64, _e: u64,) -> Result<u64, Box<dyn std::error::Error>> { vm.consume(100); Ok(0) });
 fn loader(noop: u32) -> Arc<BuiltinProgram<TestContextObject>> {
