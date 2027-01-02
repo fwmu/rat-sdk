@@ -24,8 +24,8 @@ fn test_failed_transaction_discards_upgrade() {
         (authority, system.clone()),
         (spill, system),
         (buffer, Account { lamports: 10_000_000_000, data, owner: loader_keys::LOADER_V3, executable: false, rent_epoch: 0 }),
-        mollusk.sysvars.keyed_account_for_rent_sysvar(),
-        mollusk.sysvars.keyed_account_for_clock_sysvar(),
+        mollusk.sysvars().keyed_account_for_rent_sysvar(),
+        mollusk.sysvars().keyed_account_for_clock_sysvar(),
     ];
     let noop = Instruction::new_with_bytes(program_id, NOOP, vec![]);
     let up = upgrade(&program_id, &buffer, &authority, &spill);
