@@ -25,6 +25,11 @@
     if (spare > w.room * .02) list.push(li(b(Math.round(spare / w.room * 100) + "%"), " of its account is empty room to grow."));
     if (w.address !== KNOWN.hopSOL && times >= 1.5) list.push(li("That’s as heavy as ", b(n(times < 10 ? Math.round(times * 10) / 10 : Math.round(times))), " hopSOLs, which is written with rat-sdk."));
     if (w.fixed) list.push(li("Nobody can change it any more."));
+    if (w.boss) {
+      const key = document.createElement("a");
+      key.href = `https://explorer.solana.com/address/${w.boss.key}${w.devnet ? "?cluster=devnet" : ""}`; key.textContent = short(w.boss.key);
+      list.push(w.boss.signs ? li(b("One signature"), " from ", key, " can change it.") : li(b("Only a program"), " can sign to change it, like a multisig: ", key, "."));
+    }
     return list;
   }
   function show(w) {

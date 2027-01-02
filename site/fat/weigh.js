@@ -29,6 +29,17 @@
     }
     return null;
   }
+  const P = 2n ** 255n - 19n, mod = (x) => ((x % P) + P) % P;
+  function pow(b, e) { let r = 1n; for (b = mod(b); e; e >>= 1n) { if (e & 1n) r = r * b % P; b = b * b % P; } return r; }
+  const D = mod(-121665n * pow(121666n, P - 2n));
+  /** Whether an address is a point on ed25519, so that a private key can sign for it. Solana makes sure that a program's own addresses aren't. */
+  function onCurve(bytes) {
+    let y = 0n;
+    for (let i = 31; i >= 0; i--) y = y * 256n + BigInt(i === 31 ? bytes[i] & 127 : bytes[i]);
+    y = mod(y);
+    const x2 = mod((y * y - 1n) * pow(D * y * y + 1n, P - 2n));
+    return x2 === 0n || pow(x2, (P - 1n) / 2n) === 1n;
+  }
   /** How long the ELF file is that starts here. The account that holds it is often longer. */
   function elfLength(b) {
     if (b.length < 64 || b[0] !== 0x7f || b[1] !== 0x45 || b[2] !== 0x4c || b[3] !== 0x46 || b[4] !== 2) return null;
@@ -71,9 +82,11 @@
     let fixed = kind === "fixed";
     if (kind === "upgradeable") fixed = d[12] === 0;
     if (kind === "v4") fixed = new DataView(d.buffer).getBigUint64(40, true) === 2n;
-    return { size, room, lamports: a.lamports, fixed };
+    // Who can put other code there: an ordinary key, or an address that only a program can sign for.
+    const boss = kind === "upgradeable" && !fixed ? d.subarray(13, 45) : null;
+    return { size, room, lamports: a.lamports, fixed, boss: boss && { key: base58(boss), signs: onCurve(boss) } };
   }
-  /** What each address holds: `{size, room, lamports, fixed}` or an `Oops` that says why not. */
+  /** What each address holds: `{size, room, lamports, fixed, boss}` or an `Oops` that says why not. */
   async function weigh(url, keys) {
     const first = await read(url, keys), out = keys.map(() => null), later = [];
     first.forEach((a, i) => {
@@ -107,6 +120,6 @@
     if (size === null || size > d.length) throw new Oops("I can’t read this program’s code.");
     return d.slice(0, size);
   }
-  const api = { address, base58, elfLength, weigh, file, Oops, MAINNET: "https://solana-rpc.publicnode.com", DEVNET: "https://api.devnet.solana.com" };
+  const api = { address, base58, onCurve, elfLength, weigh, file, Oops, MAINNET: "https://solana-rpc.publicnode.com", DEVNET: "https://api.devnet.solana.com" };
   globalThis.Weigh = api;
 })();
