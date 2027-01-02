@@ -1,18 +1,18 @@
-name: times
-on: { push: { branches: [jit-times] } }
+name: table
+on: { push: { branches: [jit-table] } }
 permissions: { contents: read }
 jobs:
   x86:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
-    strategy: { fail-fast: false, matrix: { m: [1, 2, 3, 4] } }
+    strategy: { fail-fast: false, matrix: { m: [1] } }
     steps:
       - uses: actions/checkout@v4
-      - name: times
+      - name: table
         shell: bash {0}
         run: |
           say() { echo "::$1::$(head -c 3600 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"; }
-          mkdir -p /tmp/p; for n in vault_rat; do curl -sSfL https://ratsdk.fun/programs/$n.so -o /tmp/p/ours_$n.so; done
+          mkdir -p /tmp/p; for n in escrow vault_rat staking launchpad_rat vault_token; do curl -sSfL https://ratsdk.fun/programs/$n.so -o /tmp/p/ours_$n.so; done
           python3 -I - <<'P'
           import json,base64,hashlib,urllib.request as u
           def acc(k):
@@ -23,7 +23,7 @@ jobs:
               n=int.from_bytes(b,'big'); s=''
               while n: n,r=divmod(n,58); s=A[r]+s
               return '1'*(len(b)-len(b.lstrip(b'\0')))+s
-          for n,k in [('token','TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA'),('token2022','TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb'),('squads','SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf')]:
+          for n,k in [('token','TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA'),('token2022','TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb'),('ata','ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL'),('metaplex','metaqbxxUerdq28cj1RbAWkYQm3ybzjb6a8bt518x1s'),('marinade','MarBmsSgKXdrN1egZf5sqe1TMai9K1rChYNDJgjq7aD'),('phoenix','PhoeNiXZ8ByJGLkxNfZRnkUfjvmuYqLR89jjFHGqdXY'),('orca','whirLbMiicVdio4qvUfM5KAg6Ct8VwpYzGff3uctyCc'),('raydium','CAMMCzo5YL8w4VFF8KVHrK22GGUsp5VTaW7grrKgrWqK'),('meteora','LBUZKhRxPF3XUpBCjp4YzTKgLccjZhTSDM9YuVaPwxo'),('kamino','KLend2g3cP87fffoy8q1mQqGKjrxjC8boSyAYavgmjD'),('jupiter','JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4'),('memo','MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr'),('hopsol','DcPSicnVHinGjScWvT3dARJcnw5q1pyUtdMSnf2hTGK8'),('squads','SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf')]:
               try:
                   d=acc(k)
                   if d[:4]!=b'\x7fELF': d=acc(b58(d[4:36]))[45:]
@@ -35,9 +35,9 @@ jobs:
           bad=0
           for v in base; do
             [ $v = pr ] && git checkout -q p414 || git checkout -q $(git merge-base origin/main p414)
-            cp $GITHUB_WORKSPACE/times.rs tests/times.rs
-            PROGRAMS=/tmp/p CARGO_TARGET_DIR=/tmp/t-$v cargo test --release --test times -- --nocapture > /tmp/out 2>&1; r=$?
+            cp $GITHUB_WORKSPACE/table.rs tests/table.rs
+            PROGRAMS=/tmp/p CARGO_TARGET_DIR=/tmp/t-$v cargo test --release --test table -- --nocapture > /tmp/out 2>&1; r=$?
             { echo "$v $(git rev-parse --short HEAD) exit $r"; grep '^R \|panicked' /tmp/out; } | say notice
-            [ $r = 0 ] || { tail -30 /tmp/out | say error; bad=1; }; rm -f tests/times.rs
+            [ $r = 0 ] || { tail -30 /tmp/out | say error; bad=1; }; rm -f tests/table.rs
           done
           exit $bad
