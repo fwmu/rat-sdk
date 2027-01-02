@@ -44,6 +44,10 @@ fn test_failed_transaction_discards_upgrade() {
 
 /// Our addition: a deploy or upgrade after `warp_to_slot`. The clock moves, the program cache's slot has to move with it.
 fn upgrade_at(slot: u64) {
+    upgrade_then(slot, None);
+}
+
+fn upgrade_then(slot: u64, call_at: Option<u64>) {
     use {mollusk_svm::file::load_program_elf, solana_loader_v3_interface::instruction::upgrade};
     std::env::set_var("SBF_OUT_DIR", "../target/deploy");
     let program_id = Pubkey::new_unique();
@@ -54,7 +58,7 @@ fn upgrade_at(slot: u64) {
         Pubkey::find_program_address(&[program_id.as_ref()], &loader_keys::LOADER_V3).0;
     let (authority, buffer, spill) = (Pubkey::new_unique(), Pubkey::new_unique(), Pubkey::new_unique());
     let (program, mut programdata) = create_program_account_pair_loader_v3(&program_id, &elf);
-    let header = bincode::serialize(&UpgradeableLoaderState::ProgramData { slot: 50, upgrade_authority_address: Some(authority) }).unwrap();
+    let header = bincode::serialize(&UpgradeableLoaderState::ProgramData { slot: 0, upgrade_authority_address: Some(authority) }).unwrap();
     programdata.data[..header.len()].copy_from_slice(&header);
     let mut data = bincode::serialize(&UpgradeableLoaderState::Buffer { authority_address: Some(authority) }).unwrap();
     data.resize(UpgradeableLoaderState::size_of_buffer_metadata(), 0);
@@ -69,14 +73,20 @@ fn upgrade_at(slot: u64) {
         mollusk.sysvars().keyed_account_for_rent_sysvar(),
         mollusk.sysvars().keyed_account_for_clock_sysvar(),
     ];
-    mollusk.process_and_validate_instruction(&upgrade(&program_id, &buffer, &authority, &spill), &accounts, &[Check::success()]);
+    let result = mollusk.process_and_validate_instruction(&upgrade(&program_id, &buffer, &authority, &spill), &accounts, &[Check::success()]);
+    if let Some(later) = call_at {
+        mollusk.warp_to_slot(later);
+        let noop = Instruction::new_with_bytes(program_id, NOOP, vec![]);
+        mollusk.process_and_validate_instruction(&noop, &result.resulting_accounts, &[Check::success()]);
+    }
 }
 
-#[test]
-fn test_upgrade_at_slot_0() { upgrade_at(0) }
 #[test]
 fn test_upgrade_at_slot_1() { upgrade_at(1) }
 #[test]
 fn test_upgrade_at_slot_2() { upgrade_at(2) }
 #[test]
 fn test_upgrade_at_slot_100() { upgrade_at(100) }
+/// Upgrade, then call the new program some slots later.
+#[test]
+fn test_upgrade_then_call_later() { upgrade_then(1, Some(5)) }

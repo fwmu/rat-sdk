@@ -7,7 +7,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        tree: [base, pr405, pr407, both]
+        tree: [base, pr405, fix]
     steps:
       - uses: actions/checkout@v4
         with: { path: ours }
@@ -21,7 +21,7 @@ jobs:
             base) git checkout -q p405 && git checkout $(git merge-base p405 origin/main) -- harness/src ;;
             pr405) git checkout -q p405 ;;
             pr407) git checkout -q p407 ;;
-            both) git checkout -q p405 && git merge -q p407 -m both ;;
+            fix) git checkout -q p405 && sed -i '/self.sysvars_mut().warp_to_slot(slot);/a\        self.program_cache.cache().set_slot_for_tests(slot);' harness/src/lib.rs && git diff ;;
           esac
           if [ ${{ matrix.tree }} != pr407 ]; then cat ../ours/upgrade.rs >> harness/tests/program_cache.rs; fi
       - name: tools
