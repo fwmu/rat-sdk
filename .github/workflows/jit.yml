@@ -5,7 +5,7 @@ jobs:
   x86:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
-    strategy: { fail-fast: false, matrix: { m: [1, 2] } }
+    strategy: { fail-fast: false, matrix: { m: [1, 2, 3, 4] } }
     steps:
       - uses: actions/checkout@v4
       - name: sbpf 414 with real programs
@@ -33,7 +33,7 @@ jobs:
           lscpu | grep 'Model name' | say notice; ls -l /tmp/p
           git clone -q https://github.com/anza-xyz/sbpf /tmp/s && cd /tmp/s && git fetch -q origin pull/414/head:p414
           bad=0
-          for v in base pr base pr; do
+          for v in base pr; do
             [ $v = pr ] && git checkout -q p414 || git checkout -q $(git merge-base origin/main p414)
             cp $GITHUB_WORKSPACE/real.rs tests/real.rs
             PROGRAMS=/tmp/p CARGO_TARGET_DIR=/tmp/t-$v cargo test --release --test real -- --nocapture > /tmp/out 2>&1; r=$?

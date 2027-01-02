@@ -47,6 +47,15 @@ fn real() {
         } } }
         println!("R {name} {here} runs compared, longest {most} CU");
     }
+    let fib = |n: u32| format!("mov64 r1, {n}\ncall f\nexit\nf:\nmov64 r0, r1\njlt r1, 2, done\nmov64 r6, r1\nsub64 r1, 1\ncall f\nmov64 r7, r0\nmov64 r1, r6\nsub64 r1, 2\ncall f\nadd64 r0, r7\ndone:\nexit");
+    for (name, src) in [("fib(12)", fib(12)), ("30 syscalls of 100 CU", "mov64 r6, 30\na:\nsyscall sol_log_\nsub64 r6, 1\njne r6, 0, a\nexit".into()),
+        ("calls with syscalls inside", "mov64 r6, 20\na:\ncall g\nsub64 r6, 1\njne r6, 0, a\nexit\ng:\nsyscall sol_log_\ncall h\nsyscall sol_log_\nexit\nh:\nsyscall sol_log_\nexit".into()),
+        ("calls that never return", "f:\ncall f\nexit".to_string())] {
+        let e: E = assemble(&src, loader(256)).unwrap(); e.verify::<RequisiteVerifier>().unwrap(); e.jit_compile().unwrap();
+        let full = run(&e, &[0; 8], 100_000, ExecutionMode::Interpreted); let (mut here, mut out, mut bad) = (0u64, 0u64, 0u64);
+        for x in 0..=full.0 + 1 { let (a, j) = (run(&e, &[0; 8], x, ExecutionMode::Interpreted), run(&e, &[0; 8], x, ExecutionMode::Jit)); here += 1; if a.1.contains("ExceededMaxInstructions") { out += 1 } if a != j { bad += 1; if bad < 4 { println!("R DIFFER {name} budget {x}: {:?} {:?}", (a.0, &a.1, a.2, a.3), (j.0, &j.1, j.2, j.3)) } } }
+        println!("R every budget, {name}: {here} budgets, {out} out of budget, {bad} differ, in full {}", full.1); budgets += here; over += out; differ += bad;
+    }
     println!("R TOTAL {budgets} runs in both engines, {over} out of budget, {differ} differ");
     for (name, src, units) in [
         ("fib(20), internal calls", "mov64 r1, 20\ncall f\nexit\nf:\nmov64 r0, r1\njlt r1, 2, done\nmov64 r6, r1\nsub64 r1, 1\ncall f\nmov64 r7, r0\nmov64 r1, r6\nsub64 r1, 2\ncall f\nadd64 r0, r7\ndone:\nexit", 21891.0),
