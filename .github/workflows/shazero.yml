@@ -4,23 +4,29 @@ permissions: { contents: read }
 jobs:
   x86:
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
-    strategy: { fail-fast: false, matrix: { v: [pr, merged] } }
+    timeout-minutes: 180
+    strategy: { fail-fast: false, matrix: { v: [script, suites] } }
     steps:
-      - name: The tests of lean-svm 323 on a native x86_64 machine
+      - name: lean-svm 327 on a native x86_64 machine
         shell: bash {0}
         run: |
           say() { echo "::$1::$(head -c 3500 | tr '\n' ' ')"; }; at() { echo "$1 at $((SECONDS/60)) min, free $(free -m | awk '/Mem/{print $7}') MB" | say notice; }
           curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
           export PATH="$HOME/.elan/bin:$PATH"
           git clone -q https://github.com/aeyakovenko/lean-svm /tmp/l && cd /tmp/l
-          git config user.name t; git config user.email t@t
-          git fetch -q origin pull/323/head:p323
-          { lscpu | grep -i 'model name\|architecture\|vendor'; git rev-parse --short origin/main p323; } | say notice
-          if [ ${{ matrix.v }} = pr ]; then git checkout -q p323; else git checkout -q -B merged origin/main && git merge -q --no-edit p323 || { echo merge | say error; exit 1; }; fi
-          (cd svm-runner && timeout 30m cargo test --locked --no-run > /tmp/log0 2>&1) || { tail -25 /tmp/log0 | say error; exit 1; }; at "rust built"
-          timeout 80m lake build lean-svm Examples.ModelGaps > /tmp/log 2>&1 || { tail -25 /tmp/log | say error; exit 1; }; at "lean built"
-          (cd svm-runner && timeout 20m cargo test --locked --test model_gaps > /tmp/out 2>&1); r=$?
-          { echo "${{ matrix.v }} $(git rev-parse --short HEAD) exit $r"; grep '^test \|FAILED\|^error' /tmp/out | grep 'null_slice\|zero_prefix\|result\|FAILED\|error'; } | say notice; at "tested"
+          git fetch -q origin pull/327/head:p327 && git checkout -q p327
+          { lscpu | grep -i 'model name\|architecture\|vendor'; git rev-parse --short origin/main p327; git merge-base origin/main p327; } | say notice
+          if [ ${{ matrix.v }} = script ]; then
+            T=$HOME/.cache/solana/v1.58/platform-tools; mkdir -p "$T"
+            curl -sSfL https://github.com/anza-xyz/platform-tools/releases/download/v1.58/platform-tools-linux-x86_64.tar.bz2 | tar xj -C "$T" || echo "platform-tools" | say warning
+            timeout 170m ./scripts/build-and-test.sh > /tmp/out 2>&1; r=$?
+            { echo "script exit $r"; grep '^=== \|FAIL\|^error\|REPRO OK' /tmp/out; } | say notice
+          else
+            (cd svm-runner && timeout 30m cargo test --locked --no-run > /tmp/log0 2>&1) || { tail -25 /tmp/log0 | say error; exit 1; }; at "rust built"
+            timeout 120m lake build > /tmp/log 2>&1 || { tail -25 /tmp/log | say error; exit 1; }; at "lean built"
+            (cd svm-runner && timeout 40m cargo test --locked --no-fail-fast > /tmp/out 2>&1); r=$?
+            { echo "suites exit $r"; grep 'Running \|^test result\|FAILED\|^error' /tmp/out | sed 's/ (target.*//;s/; 0 ignored.*//'; } | say notice
+          fi
+          at "done"
           [ $r = 0 ] || tail -40 /tmp/out | say error
           exit $r
