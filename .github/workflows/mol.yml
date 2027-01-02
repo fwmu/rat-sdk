@@ -30,8 +30,12 @@ jobs:
           echo "$HOME/.local/share/solana/install/active_release/bin" >> $GITHUB_PATH
           sudo apt-get update -qq && sudo apt-get install -y -qq protobuf-compiler libudev-dev > /dev/null
       - run: cd m && cargo install cargo-build-sbf --version $(make -s cargo-build-sbf-version) 2>&1 | tail -2
-      - run: cd m && make build-test-programs 2>&1 | tail -5
+      - run: cd m && (make build-test-programs && make build-test-elfs) > ../b.txt 2>&1 || { echo "::error::$(tail -c 1500 ../b.txt | sed ':a;N;$!ba;s/\n/%0A/g')"; exit 1; }
       - name: program cache and rent tests
-        run: cd m && cargo test -p mollusk-svm --test program_cache --test rent_checks 2>&1 | grep -E "^test |panicked|error|test result|left|right" || true
+        run: |
+          cd m; cargo test -p mollusk-svm --test program_cache --test rent_checks > ../a.txt 2>&1 || true
+          o=$(grep -E "^test |panicked|^error|test result" ../a.txt | cut -c1-200 | head -60 | sed ':a;N;$!ba;s/\n/%0A/g'); echo "::notice title=${{ matrix.tree }} two files::$o"
       - name: everything
-        run: cd m && cargo test --all --all-features --no-fail-fast 2>&1 | grep -E "FAILED|failed|^error|test result" | sort | uniq -c | head -60
+        run: |
+          cd m; cargo test --all-features --no-fail-fast > ../c.txt 2>&1 || true
+          o=$( (echo "passed $(grep -c '\.\.\. ok$' ../c.txt)"; grep -E "FAILED|^error" ../c.txt | sort | uniq -c | cut -c1-200 | head -40) | sed ':a;N;$!ba;s/\n/%0A/g'); echo "::notice title=${{ matrix.tree }} all::$o"
