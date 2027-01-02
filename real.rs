@@ -1,5 +1,5 @@
 // Real programs on the base and on a change of the JIT: size, compile time, run time, and the same outcome as the interpreter at every budget.
-use solana_sbpf::{assembler::assemble, declare_builtin_function, ebpf, elf::Executable, error::ProgramResult, memory_region::MemoryRegion, program::BuiltinProgram, test_utils::{run_program, TestContextObject}, verifier::RequisiteVerifier, vm::{Config, ContextObject, EbpfVm, ExecutionMode}};
+use solana_sbpf::{assembler::assemble, declare_builtin_function, ebpf, elf::Executable, error::ProgramResult, memory_region::MemoryRegion, program::{BuiltinFunctionDefinition, BuiltinProgram}, test_utils::{run_program, TestContextObject}, verifier::RequisiteVerifier, vm::{Config, ContextObject, ExecutionMode}};
 use std::{sync::Arc, time::Instant};
 type E = Executable<TestContextObject>;
 declare_builtin_function!(Stub, fn rust(vm: &mut TestContextObject, _a: u64, _b: u64, _c: u64, _d: u64, _e: u64,) -> Result<u64, Box<dyn std::error::Error>> { vm.consume(100); Ok(0) });
