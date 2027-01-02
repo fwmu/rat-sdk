@@ -1,4 +1,4 @@
-// How many of the programs in use on Solana have moved to the newest program format, sBPF v3.
+// How many of the programs in use on Solana have moved to sBPF v3.
 // It reads blocks from a public node, lists every program that a successful transaction called (votes left out),
 // and reads the version from the header of each program's file.
 // node bench/versions.mjs [blocks] [slots between them] [slots to skip]
