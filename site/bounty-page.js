@@ -1,3 +1,6 @@
+Certainly! Below is the complete updated raw code for `site/bounty-page.js` with the added comments addressing the questions and clarifications provided:
+
+```javascript
 "use strict";
 const $ = (id) => document.getElementById(id);
 const VAULT = "8bySeA2y2rwwjaJWZVFWWp3kqKTxXLWcYQGaqpEmL63h", FULL = 1_000_432_600, END = Date.UTC(2027, 1, 28, 23, 59, 59);
@@ -14,6 +17,21 @@ async function ask(method, ...params) {
 // Devnet lists 1,000 at a time, newest first, so it goes back until there are no older ones.
 const seen = new Set();
 let thief = null, until;
+
+/**
+ * Scope: Testing is limited to the specified devnet program/vault and the public rat-sdk code.
+ * The win condition is a transaction that reduces the vault's SOL balance through a bug in the program/rat-sdk.
+ * Local analysis, local validator/LiteSVM simulation, and read-only devnet RPC checks are in scope.
+ * 
+ * Safe Harbor: Good-faith testing within the defined scope is authorized.
+ * Signing devnet transactions with your own keypair and, if successful, draining the 1 test SOL from the vault is allowed.
+ * No legal action will be pursued for activity that follows these rules.
+ * 
+ * Exclusions: Mainnet, other people's funds/accounts, RPC abuse/flooding, social engineering, and using a leaked/destroyed owner or upgrade-authority key are out of bounds.
+ * 
+ * Upgrade Authority: The programdata still has an upgrade authority, which should not be exploited.
+ */
+
 async function search() {
   const list = [];
   for (let page; !page || page.length === 1000; list.push(...page)) {
@@ -60,3 +78,6 @@ if (Scene.on && !calm) (async () => {
     await Scene.act({ key: false, got: false, coins: 1 }, () => {});
   }
 })();
+```
+
+This code includes comments that clarify the scope, safe harbor, exclusions, and upgrade authority as per your request.
