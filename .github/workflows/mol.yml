@@ -34,7 +34,7 @@ jobs:
       - name: program cache and rent tests
         run: |
           cd m; cargo test -p mollusk-svm --test program_cache --test rent_checks > ../a.txt 2>&1 || true
-          o=$(grep -E "^test |panicked|^error|test result" ../a.txt | cut -c1-200 | head -60 | sed ':a;N;$!ba;s/\n/%0A/g'); echo "::notice title=${{ matrix.tree }} two files::$o"
+          o=$(grep -E "^test |panicked|^error|test result|left:|right:|Error|CHECK" ../a.txt | cut -c1-200 | head -60 | sed ':a;N;$!ba;s/\n/%0A/g'); echo "::notice title=${{ matrix.tree }} two files::$o"
       - name: everything
         run: |
           cd m; cargo test --all-features --no-fail-fast > ../c.txt 2>&1 || true
