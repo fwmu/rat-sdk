@@ -233,7 +233,7 @@ shutil.copy(here / "parts-card.png", out / "parts" / "card.png")
 # How fat is your program?
 (out / "fat").mkdir()
 (out / "fat" / "index.html").write_text((here / "fat.html").read_text().replace("{{STYLE}}", style))
-for file in ("weigh.js", "scene.js", "page.js"):
+for file in ("weigh.js", "inside.js", "scene.js", "page.js"):
     shutil.copy(here / "fat" / file, out / "fat" / file)
 shutil.copy(here / "fat-card.png", out / "fat" / "card.png")
 

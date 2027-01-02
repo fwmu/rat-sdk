@@ -44,11 +44,11 @@
   }
 
   class Oops extends Error {}
-  async function rpc(url, method, params) {
+  async function rpc(url, method, params, most = 12000) {
     for (let i = 0; ; i++) {
       let wait = "The network didn’t answer. Try again in a moment.";
       try {
-        const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }), signal: AbortSignal.timeout(12000) });
+        const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }), signal: AbortSignal.timeout(most) });
         if (r.ok) { const j = await r.json(); if (j.result) return j.result.value; }
         if (r.status === 429) wait = "Too many weigh-ins at once. Try again in a minute.";
       } catch {}
@@ -97,6 +97,16 @@
     }
     return out;
   }
-  const api = { address, base58, elfLength, weigh, Oops, MAINNET: "https://solana-rpc.publicnode.com", DEVNET: "https://api.devnet.solana.com" };
+  /** The whole program: the ELF file, without the room after it. */
+  async function file(url, key) {
+    const get = async (k) => rpc(url, "getAccountInfo", [k, { encoding: "base64", commitment: "confirmed" }], 60000);
+    let a = await get(key), kind = a && LOADERS[a.owner];
+    if (kind === "upgradeable" && bytes(a)[0] === 2) a = await get(holder(bytes(a)));
+    if (!a || !(kind in HEAD)) throw new Oops("I can’t read this program’s code.");
+    const d = bytes(a).subarray(HEAD[kind]), size = elfLength(d);
+    if (size === null || size > d.length) throw new Oops("I can’t read this program’s code.");
+    return d.slice(0, size);
+  }
+  const api = { address, base58, elfLength, weigh, file, Oops, MAINNET: "https://solana-rpc.publicnode.com", DEVNET: "https://api.devnet.solana.com" };
   globalThis.Weigh = api;
 })();

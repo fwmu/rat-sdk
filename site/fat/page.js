@@ -34,9 +34,10 @@
     $("size").replaceChildren(n(w.size), Object.assign(document.createElement("small"), { textContent: "bytes" }));
     $("name").textContent = call(w.size) + ".";
     $("facts").replaceChildren(...facts(w));
+    $("inside").hidden = true; $("open").hidden = false;
     Scene.set(fat(w.size));
   }
-  function fail(text) { now = null; $("weight").hidden = true; $("oops").hidden = false; $("oops").textContent = text; Scene.set(.12); }
+  function fail(text) { now = null; $("inside").hidden = true; $("weight").hidden = true; $("oops").hidden = false; $("oops").textContent = text; Scene.set(.12); }
 
   async function weigh(text, quiet) {
     const mine = ++turn, address = Weigh.address(text);
@@ -70,6 +71,30 @@
   };
   const flash = (b, text) => { const was = b.dataset.text ||= b.textContent; b.textContent = text; clearTimeout(b.timer); b.timer = setTimeout(() => (b.textContent = was), 1500); };
   $("link").onclick = async (e) => { const b = e.currentTarget; try { await navigator.clipboard.writeText(page(now)); flash(b, "Copied"); } catch { flash(b, "Couldn’t copy"); } };
+
+  // Downloads the whole program, so it waits for a click.
+  const near = (x) => { const k = 10 ** Math.max(0, Math.floor(Math.log10(x)) - 1); return n(Math.round(x / k) * k); };
+  async function open_() {
+    const b = $("open"), w = now;
+    if (!w || b.disabled) return;
+    b.disabled = true; b.textContent = "Reading";
+    try {
+      const i = Inside.look(await Weigh.file(w.devnet ? Weigh.DEVNET : Weigh.MAINNET, w.address));
+      if (w !== now) return;
+      if (!i) throw new Weigh.Oops("This program uses a format that I can’t read yet.");
+      $("sum").textContent = `${n(i.count)} instructions in ${n(i.bytes)} bytes. Before an Agave validator runs them, it translates them to about ${near(i.x86)} bytes of x86.`;
+      const most = Math.max(...i.kinds.map((k) => k.x86)), t = (x) => Object.assign(document.createElement("span"), { textContent: x });
+      $("made").replaceChildren(...i.kinds.filter((k) => k.count).sort((x, y) => y.x86 - x.x86).map((k) => {
+        const li = document.createElement("li"), bar = document.createElement("span"), fill = document.createElement("i");
+        fill.style.width = k.x86 / most * 100 + "%"; bar.append(fill); li.append(t(k.name), bar, t(n(k.count)), t(near(k.x86))); return li;
+      }));
+      $("inside").hidden = false; b.hidden = true;
+      $("inside").scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    } catch (e) { if (w === now) flash(b, e instanceof Weigh.Oops ? e.message : "Couldn’t read it"); if (!(e instanceof Weigh.Oops)) console.error(e); }
+    finally { b.disabled = false; if (b.textContent === "Reading") b.textContent = "Look inside"; }
+  }
+  $("open").dataset.text = "Look inside";
+  $("open").onclick = open_;
 
   // The picture is what the scale shows now, with the numbers next to it.
   function picture(w) {
@@ -117,7 +142,7 @@
   }
   window.Fat = { picture, facts, call, fat, get now() { return now; } };
   // The address is after a #, so it isn't sent to our server.
-  function linked() { const asked = location.hash.slice(1, 200); if (asked) { $("where").value = asked; weigh(asked, true); } }
+  function linked() { const asked = location.hash.slice(1, 200); if (asked) { $("where").value = asked; const inside = asked.endsWith("/inside"); weigh(asked, true).then(() => { if (inside) open_(); }); } }
   addEventListener("hashchange", linked);
   linked();
   weighIn().catch(() => {});

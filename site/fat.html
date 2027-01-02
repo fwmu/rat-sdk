@@ -58,12 +58,21 @@ h1 em { color: var(--red); font-style: normal }
 #list i { display: block; height: 12px; min-width: 3px; border-radius: 0 4px 4px 0; background: var(--soft); opacity: .45 }
 #list .ours i { background: var(--red); opacity: 1 }
 #list span:last-child { color: var(--soft); text-align: right; font-variant-numeric: tabular-nums }
+.made { margin: 22px 0 }
+.made ul { margin: 0; padding: 0; list-style: none }
+.made li, .made p { display: grid; grid-template-columns: 150px 1fr 92px 104px; align-items: center; gap: 16px; margin: 0; padding: 8px 0; color: var(--strong); font-size: 15px }
+.made p { padding: 0; color: var(--soft); font-size: 13px }
+.made i { display: block; height: 12px; min-width: 3px; border-radius: 0 4px 4px 0; background: var(--red) }
+.made span:nth-child(n+3) { text-align: right; font-variant-numeric: tabular-nums }
+.made li span:nth-child(3) { color: var(--soft) }
 .shrunk td, .shrunk th { white-space: nowrap }
 @media (max-width: 860px) {
   main { padding-top: 32px }
   .top { grid-template-columns: minmax(0, 1fr); grid-template-areas: "say" "stage" "result"; grid-template-rows: none }
   #stage-box { height: min(84vw, 400px); margin-top: 12px }
   #result { margin-top: 12px; min-height: 0 }
+  .made li, .made p { grid-template-columns: 112px 1fr 72px 80px; gap: 10px; font-size: 14px }
+  .made p { font-size: 12px }
   #list button { grid-template-columns: 116px 1fr 78px; gap: 10px; font-size: 14px }
   .more { margin-top: 56px }
 }
@@ -93,11 +102,18 @@ h1 em { color: var(--red); font-style: normal }
 <p id="size"></p>
 <p id="name"></p>
 <ul id="facts"></ul>
-<div id="actions"><button type="button" id="post">Post it</button><button type="button" id="save">Save the picture</button><button type="button" id="link">Copy the link</button></div>
+<div id="actions"><button type="button" id="open">Look inside</button><button type="button" id="post">Post it</button><button type="button" id="save">Save the picture</button><button type="button" id="link">Copy the link</button></div>
 </div>
 <p id="oops" hidden></p>
 </div>
 </div>
+
+<section class="more" id="inside" hidden>
+<h2>What it’s made of</h2>
+<p id="sum"></p>
+<div class="made"><p aria-hidden="true"><span></span><span></span><span>Instructions</span><span>Bytes of x86</span></p><ul id="made"></ul></div>
+<p class="note">The x86 part is an estimate. It uses averages that we <a href="https://github.com/fwmu/rat-sdk/tree/jit-table">measured on 19 programs</a>, and for each of those, averages from the others came within 6%.</p>
+</section>
 
 <section class="more" id="known" hidden>
 <h2>Today’s weigh-in</h2>
@@ -124,6 +140,7 @@ h1 em { color: var(--red); font-style: normal }
 </main>
 <script src="../theme.js"></script>
 <script src="weigh.js"></script>
+<script src="inside.js"></script>
 <script src="scene.js"></script>
 <script src="page.js"></script>
 </body>
