@@ -1,0 +1,37 @@
+name: mollusk
+on: push
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        tree: [base, pr405, pr407, both]
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: ours }
+      - name: source
+        run: |
+          git clone -q https://github.com/anza-xyz/mollusk m && cd m
+          git config user.email t@example.invalid && git config user.name t
+          git fetch -q origin pull/405/head:p405 pull/407/head:p407
+          git rev-parse p405 p407
+          case ${{ matrix.tree }} in
+            base) git checkout -q p405 && git checkout $(git merge-base p405 origin/main) -- harness/src ;;
+            pr405) git checkout -q p405 ;;
+            pr407) git checkout -q p407 ;;
+            both) git checkout -q p405 && git merge -q p407 -m both ;;
+          esac
+          if [ ${{ matrix.tree }} != pr407 ]; then cat ../ours/upgrade.rs >> harness/tests/program_cache.rs; fi
+      - name: tools
+        run: |
+          cd m && sh -c "$(curl -sSfL https://release.anza.xyz/stable/install)" > /dev/null
+          echo "$HOME/.local/share/solana/install/active_release/bin" >> $GITHUB_PATH
+          sudo apt-get update -qq && sudo apt-get install -y -qq protobuf-compiler libudev-dev > /dev/null
+      - run: cd m && cargo install cargo-build-sbf --version $(make -s cargo-build-sbf-version) 2>&1 | tail -2
+      - run: cd m && make build-test-programs 2>&1 | tail -5
+      - name: program cache and rent tests
+        run: cd m && cargo test -p mollusk-svm --test program_cache --test rent_checks 2>&1 | grep -E "^test |panicked|error|test result|left|right" || true
+      - name: everything
+        run: cd m && cargo test --all --all-features --no-fail-fast 2>&1 | grep -E "FAILED|failed|^error|test result" | sort | uniq -c | head -60
