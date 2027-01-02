@@ -1,0 +1,42 @@
+name: join points
+on: push
+jobs:
+  t:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { tree: main, rev: 9989ef4eb7ac2f3d951457ed32222e75cb49fbd1 }
+          - { tree: pr328, rev: f0ce94ceeb37faf3b007b93413ea4b876259048b }
+    defaults: { run: { working-directory: seen/lean, shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: fetch
+        run: |
+          sed -i 's/^rev = .*/rev = "${{ matrix.rev }}"/' lakefile.toml; rm -f lake-manifest.json
+          git init -q /tmp/ls && git -C /tmp/ls fetch -q --depth 1 https://github.com/aeyakovenko/lean-svm ${{ matrix.rev }} && git -C /tmp/ls show FETCH_HEAD:lean-toolchain > lean-toolchain
+          git -C /tmp/ls checkout -q FETCH_HEAD && git config --global url."/tmp/ls".insteadOf https://github.com/aeyakovenko/lean-svm
+          cat lean-toolchain; lake update
+      - name: bytes with 0 to 5 more theorems
+        run: |
+          bash ../say.sh lake build lean-svm/lean-svm
+          cp Seen.lean /tmp/Seen.lean; o=
+          for n in 0 1 2 3 4 5; do
+            { sed -n '1,/^open LeanSVM/p' /tmp/Seen.lean; for i in $(seq 1 $n); do echo "theorem unrelated$i (a b : Nat) : a + b + $i = b + a + $i := by rw [Nat.add_comm a b]"; done; sed '1,/^open LeanSVM/d' /tmp/Seen.lean; } > Seen.lean
+            bash ../say.sh lake build Seen && bash ../say.sh lake exe lean-svm build Seen Seen.entrypoint -o s$n.so
+            o="$o%0A$n: $(wc -c < s$n.so) bytes $(sha256sum < s$n.so | cut -c1-16)"
+          done
+          echo "::notice title=${{ matrix.tree }} bytes::$o"; cp /tmp/Seen.lean Seen.lean
+      - name: certify
+        run: |
+          bash ../say.sh lake build Seen && bash ../say.sh lake exe lean-svm build Seen Seen.entrypoint -o seen.so --certify
+          bash ../say.sh lake exe lean-svm certify Seen Seen.entrypoint --so seen.so --kernel-proof --jobs 1
+          echo "::notice title=${{ matrix.tree }} certificate::$(grep -E 'kernel-proof PASS|^axioms:' /tmp/log | tr '\n' ' ')"
+      - name: its promise
+        if: ${{ !cancelled() }}
+        run: bash ../say.sh lake build SeenProof && echo "::notice title=${{ matrix.tree }} promise::SeenProof builds"

@@ -1,0 +1,13 @@
+name = "seen"
+defaultTargets = ["Seen", "SeenProof"]
+
+[[require]]
+name = "lean-svm"
+git = "https://github.com/aeyakovenko/lean-svm"
+rev = "eaef27b9884ed63f7446223a1e9ed66846b53faf"
+
+[[lean_lib]]
+name = "Seen"
+
+[[lean_lib]]
+name = "SeenProof"
