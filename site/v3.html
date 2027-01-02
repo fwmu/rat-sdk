@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How much of Solana runs on sBPF v3?</title>
+<meta name="description" content="Every program in 96 recent blocks is a dot. Click one to look inside.">
+<meta property="og:title" content="How much of Solana runs on sBPF v3?">
+<meta property="og:description" content="Every program in 96 recent blocks is a dot. Click one to look inside.">
+<meta property="og:url" content="https://ratsdk.fun/v3/">
+<meta property="og:image" content="https://ratsdk.fun/v3/card.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:site" content="@ratsdk">
+<meta name="theme-color" content="#0b0d11">
+<link rel="icon" href="../logo.svg">
+<script>document.documentElement.classList.add("js"); try { document.documentElement.dataset.theme = localStorage.getItem("theme") === "light" ? "light" : "dark" } catch {}</script>
+{{STYLE}}
+<style>
+nav, main { max-width: 1080px }
+main { padding-top: 56px }
+h1 { margin: 0; color: var(--strong); font-size: clamp(36px, 5.2vw, 58px); line-height: 1.04; letter-spacing: -.035em; font-weight: 600; text-wrap: balance }
+h1 em { color: var(--red); font-style: normal }
+#sum { margin: 16px 0 0; max-width: 620px; font-size: 18px }
+.bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 28px; margin: 34px 0 22px }
+.pick { display: flex; gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: 99px }
+.pick button { padding: 8px 16px; border: 0; border-radius: 99px; background: none; color: var(--strong); font: inherit; font-size: 15px; cursor: pointer }
+.pick button[aria-pressed="true"] { background: var(--strong); color: var(--back) }
+.key { display: flex; gap: 22px; margin: 0; font-size: 15px }
+.key b { color: var(--strong); font-weight: 600; font-variant-numeric: tabular-nums }
+.key i { display: inline-block; width: 11px; height: 11px; margin-right: 8px; border-radius: 50%; background: var(--soft); opacity: .5 }
+.key .now { background: var(--red); opacity: 1 }
+#dots { position: relative; z-index: 0 }
+#dots a { position: absolute; left: 0; top: 0; display: grid; place-items: center; border-radius: 50%; color: var(--strong); font-size: 13px; font-weight: 600; line-height: 1; text-decoration: none; white-space: nowrap }
+#dots a::before { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: 50%; background: var(--soft); opacity: .5 }
+#dots .now { color: #fff }
+#dots .now::before { background: var(--red); opacity: 1 }
+#dots a:hover, #dots a:focus-visible { z-index: 1; outline: 2px solid var(--strong); outline-offset: 2px }
+#dots.moves, #dots.moves a { transition: transform .8s cubic-bezier(.3, .9, .3, 1), width .8s cubic-bezier(.3, .9, .3, 1), height .8s cubic-bezier(.3, .9, .3, 1) }
+@media (prefers-reduced-motion: reduce) { #dots.moves, #dots.moves a { transition: none } }
+#tip { position: absolute; z-index: 2; padding: 7px 12px; border-radius: 10px; background: var(--strong); color: var(--back); font-size: 14px; line-height: 1.35; white-space: nowrap; pointer-events: none }
+#tip[hidden] { display: none }
+#tip b { display: block; font-weight: 600 }
+#how, #when { margin: 22px 0 0; font-size: 15px }
+#when { margin-top: 6px; color: var(--soft); max-width: 760px; font-size: 14px }
+.more { max-width: 760px; margin-top: 72px }
+.more h2 { margin: 0 0 10px; color: var(--strong); font-size: 28px; line-height: 1.15; letter-spacing: -.03em; font-weight: 600 }
+</style>
+</head>
+<body>
+<header><nav>
+<a class="home" href="../"><img src="../logo.svg" alt="" width="28" height="28">rat-sdk</a>
+<a href="../learn/">learn</a>
+<a href="https://github.com/fwmu/rat-sdk">github</a>
+<a href="https://x.com/ratsdk">x</a>
+<button type="button" id="lamp" role="switch" aria-label="Dark mode"><canvas></canvas></button>
+</nav></header>
+<main>
+<h1><em id="big">61%</em> of the programs in use are on sBPF v3</h1>
+<p id="sum">Reading the list…</p>
+<noscript><p>The dots need JavaScript. The <a href="data.json">list</a> doesn’t.</p></noscript>
+<div id="all" hidden>
+<div class="bar"><div class="pick" role="group" aria-label="What a dot shows"><button type="button" id="one" aria-pressed="true">One dot each</button><button type="button" id="size" aria-pressed="false">Sized by calls</button></div>
+<p class="key"><span><i class="now"></i><b id="n3"></b> on v3</span><span><i></i><b id="n0"></b> on v0 or v2</span></p></div>
+</div>
+<div id="dots" data-from="data.json"><div id="tip" hidden></div></div>
+<p id="how"></p>
+<p id="when"></p>
+
+<section class="more">
+<h2>What the number means</h2>
+<p>A Solana program is a file of instructions, and the version in its header says which rules it follows. <a href="https://github.com/fwmu/rat-sdk">rat-sdk</a> builds programs for v3.</p>
+<p>New programs and upgrades have to be v3 now. The older ones keep running, and they move when their team upgrades them.</p>
+</section>
+
+<section class="more">
+<h2>Count it yourself</h2>
+<p>The script reads blocks from a public Solana server, lists every program that was called, and checks the header of each. It’s one file with nothing to install: <a href="https://github.com/fwmu/rat-sdk/blob/main/bench/versions.mjs">versions.mjs</a>.</p>
+</section>
+</main>
+<script src="../theme.js"></script>
+<script src="page.js"></script>
+</body>
+</html>

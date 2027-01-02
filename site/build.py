@@ -230,6 +230,12 @@ assert n == len(list((here.parent / "starter/parts").glob("*.rt")))
 (out / "parts" / "index.html").write_text(parts.replace("{{STYLE}}", style))
 shutil.copy(here / "parts-card.png", out / "parts" / "card.png")
 
+# How many of the programs in use are on sBPF v3. bench/versions.mjs writes data.json.
+(out / "v3").mkdir()
+(out / "v3" / "index.html").write_text((here / "v3.html").read_text().replace("{{STYLE}}", style))
+for file in ("page.js", "data.json", "card.png"):
+    shutil.copy(here / "v3" / file, out / "v3" / file)
+
 # How fat is your program?
 (out / "fat").mkdir()
 (out / "fat" / "index.html").write_text((here / "fat.html").read_text().replace("{{STYLE}}", style))
